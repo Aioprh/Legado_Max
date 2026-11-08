@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -1209,36 +1210,105 @@ class BookInfoActivity :
         val input = EditText(this).apply {
             hint = "输入书名或粘贴起点作品链接"
             setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            inputType = InputType.TYPE_CLASS_TEXT
             // 预填本书书名，便于直接搜索
             setText(book.name)
             setSelection(text.length)
         }
         layout.addView(input)
+        layout.addView(
+            TextView(this).apply {
+                text = "支持书名搜索；也可粘贴起点 App 分享链接、H5 分享链接或章节链接"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@BookInfoActivity, R.color.tv_text_summary))
+                setPadding(0, 6.dpToPx(), 0, 0)
+            }
+        )
+
+        var dialogRef: AlertDialog? = null
 
         fun bind(bookId: String): Boolean {
             if (!bookId.matches(Regex("\\d{5,}"))) return false
             sourceHolder[0] = io.legado.app.model.webBook.QidianParagraphComment.BINDING_PREFIX + bookId
             sourceRow.text = getString(R.string.book_paragraph_comment_source) + "：" + sourceName(sourceHolder[0])
             toastOnUi("已绑定起点作品：" + bookId)
+            dialogRef?.dismiss()
             return true
+        }
+
+        fun setBusy(busy: Boolean, text: String = "搜索") {
+            val button = runCatching { dialogRef?.getButton(AlertDialog.BUTTON_POSITIVE) }.getOrNull()
+                ?: return
+            button.isEnabled = !busy
+            button.text = text
         }
 
         fun resolveAndBind(value: String) {
             lifecycleScope.launch {
+                setBusy(true, "解析中…")
                 val id = io.legado.app.model.webBook.QidianParagraphComment.resolveBookId(value)
+                setBusy(false)
                 if (id != null && bind(id)) {
                     return@launch
                 }
-                toastOnUi("没有识别到有效的起点作品链接")
+                toastOnUi("没有识别到有效的起点作品链接，请检查链接是否完整")
             }
         }
 
-        AlertDialog.Builder(this)
+        fun searchAndBind() {
+            val keyword = input.text.toString().trim()
+            if (keyword.isBlank()) {
+                toastOnUi("请输入书名或起点链接")
+                return
+            }
+            lifecycleScope.launch {
+                setBusy(true, "搜索中…")
+                try {
+                    // 先按链接/ID 解析，命中就直接绑定，不发多余请求
+                    val directId = io.legado.app.model.webBook.QidianParagraphComment.resolveBookId(keyword)
+                    if (directId != null && bind(directId)) return@launch
+
+                    val results = withContext(IO) {
+                        io.legado.app.model.webBook.QidianParagraphComment.searchBooks(keyword)
+                    }
+                    if (results == null) {
+                        toastOnUi("搜索失败，请检查网络后重试，或直接粘贴起点作品链接")
+                        return@launch
+                    }
+                    if (results.isEmpty()) {
+                        toastOnUi("没有找到「$keyword」，可换用完整书名或粘贴起点作品链接")
+                        return@launch
+                    }
+                    // 书名精确命中时直接绑定，省掉一次选择
+                    val normalized = keyword.trim().trim('《', '》', '“', '”', '"', '「', '」')
+                    val exact = results.filter { it.name.trim() == normalized }
+                    if (exact.size == 1) {
+                        bind(exact.first().bookId)
+                        return@launch
+                    }
+                    val labels = results.map {
+                        if (it.author.isBlank()) it.name else it.name + "  ·  " + it.author
+                    }
+                    selector("选择起点作品（${results.size} 条）", labels) { _, selected ->
+                        results.getOrNull(selected)?.let { item -> bind(item.bookId) }
+                    }
+                } finally {
+                    setBusy(false)
+                }
+            }
+        }
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle("绑定起点作品")
-            .setMessage("可以输入书名搜索，也可以直接粘贴起点作品链接。支持起点 H5 分享链接，会自动解析分享链接对应的 BookId。")
+            .setMessage("绑定后可在阅读时加载起点段评。输入书名即可搜索，也可直接粘贴起点作品链接自动解析。")
             .setView(layout)
-            .setNeutralButton("粘贴链接") { _, _ ->
+            .setNeutralButton("粘贴链接", null)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton("搜索", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 val text = input.text.toString().trim()
                 if (text.isBlank()) {
                     toastOnUi("请输入起点作品链接")
@@ -1246,34 +1316,12 @@ class BookInfoActivity :
                     resolveAndBind(text)
                 }
             }
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton("搜索") { _, _ ->
-                val keyword = input.text.toString().trim()
-                if (keyword.isBlank()) {
-                    toastOnUi("请输入书名或起点链接")
-                    return@setPositiveButton
-                }
-                lifecycleScope.launch {
-                    val directId = io.legado.app.model.webBook.QidianParagraphComment.resolveBookId(keyword)
-                    if (directId != null && bind(directId)) {
-                        return@launch
-                    }
-                    val results = withContext(IO) {
-                        io.legado.app.model.webBook.QidianParagraphComment.searchBooks(keyword)
-                    }
-                    if (results.isEmpty()) {
-                        toastOnUi("没有找到起点作品，可直接粘贴起点 H5 分享链接重试")
-                        return@launch
-                    }
-                    val labels = results.map {
-                        if (it.author.isBlank()) it.name else it.name + "  ·  " + it.author
-                    }
-                    selector("选择起点作品", labels) { _, selected ->
-                        results.getOrNull(selected)?.let { item -> bind(item.bookId) }
-                    }
-                }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                searchAndBind()
             }
-            .show()
+        }
+        dialogRef = dialog
+        dialog.show()
     }
 
     @SuppressLint("InflateParams")

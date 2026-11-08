@@ -54,7 +54,7 @@ object QidianParagraphComment {
                 RegexOption.IGNORE_CASE
             ),
             Regex(
-                "/(?:info|book)/(\\d{5,})(?:/|[?#]|$)",
+                "/(?:info|book|chapter)/(\\d{5,})(?:/|[?#]|$)",
                 RegexOption.IGNORE_CASE
             ),
             Regex(
@@ -154,36 +154,110 @@ object QidianParagraphComment {
             }
         }.getOrNull()
     }
-    suspend fun searchBooks(keyword: String): List<SearchResult> = withContext(Dispatchers.IO) {
+    /**
+     * 按书名搜索起点作品。
+     *
+     * 注意：PC 站 https://www.qidian.com/so/<kw> 现在固定返回 202 + 反爬探针脚本（HTML 为空壳），
+     * 拿不到任何结果；可用的是移动站搜索结果页，且结果是 SSR 渲染的：
+     *   GET https://m.qidian.com/soushu/<kw>.html
+     *   <script id="vite-plugin-ssr_pageContext">{"pageProps":{"pageData":{"bookInfo":{"records":[...]}}}}</script>
+     * 每条记录含 bid / bName / bAuth，直接解析 JSON 即可，不依赖 CSS 类名（类名带构建 hash，会变）。
+     * JSON 缺失时再退回 DOM：结果项是 a[data-bid]，链接形如 //m.qidian.com/chapter/<bid>/0/，
+     * 并非旧代码假设的 /info/<id>，这也是此前“只能粘贴链接、搜不到书”的直接原因。
+     */
+    suspend fun searchBooks(keyword: String): List<SearchResult>? = withContext(Dispatchers.IO) {
         val q = keyword.trim()
         if (q.isEmpty()) return@withContext emptyList()
-        val urls = listOf(
-            "https://www.qidian.com/so/" + java.net.URLEncoder.encode(q, "UTF-8"),
-            "https://m.qidian.com/search?kw=" + java.net.URLEncoder.encode(q, "UTF-8")
-        )
-        for (url in urls) {
-            val body = httpGet(url) ?: continue
-            val results = parseSearchResults(body)
-            if (results.isNotEmpty()) return@withContext results.take(20)
+
+        // 用户常把「书名 作者」一起粘进来，搜索前先剔除作者后缀再试一次
+        val candidates = LinkedHashSet<String>().apply {
+            add(q)
+            simplifySearchKeyword(q)?.let(::add)
         }
-        emptyList()
+
+        var reachedServer = false
+        for (kw in candidates) {
+            for (url in searchUrls(kw)) {
+                val body = webGet(url) ?: continue
+                reachedServer = true
+                val results = parseSearchResults(body)
+                if (results.isNotEmpty()) return@withContext results.take(20)
+            }
+        }
+        // null 用于区分「网络不通/被风控」与「确实没有这本书」
+        if (reachedServer) emptyList() else null
+    }
+
+    private fun searchUrls(keyword: String): List<String> {
+        val enc = java.net.URLEncoder.encode(keyword, "UTF-8").replace("+", "%20")
+        return listOf(
+            "https://m.qidian.com/soushu/$enc.html",
+            "https://m.qidian.com/search?kw=$enc"
+        )
+    }
+
+    /**
+     * 归一化搜索词：
+     *  - 《我师兄实在太稳健了》→ 我师兄实在太稳健了
+     *  - 「我师兄实在太稳健了 言归正传」→ 我师兄实在太稳健了
+     * 无法简化时返回 null（避免重复请求）。
+     */
+    private fun simplifySearchKeyword(keyword: String): String? {
+        val raw = keyword.trim()
+        var text = raw.trim('《', '》', '“', '”', '"', '「', '」', '\'')
+        val cut = text.indexOfFirst {
+            it == ' ' || it == '\u3000' || it == '-' || it == '—' || it == '·'
+        }
+        if (cut >= 2) text = text.substring(0, cut).trim()
+        return text.takeIf { it.length >= 2 && it != raw }
     }
 
     private fun parseSearchResults(body: String): List<SearchResult> {
+        fromPageContext(body)?.takeIf { it.isNotEmpty() }?.let { return it }
+        return fromSearchHtml(body)
+    }
+
+    /** 解析 SSR 注入的搜索结果 JSON（首选，最稳定）。 */
+    private fun fromPageContext(body: String): List<SearchResult>? = runCatching {
+        val element = Jsoup.parse(body).selectFirst("script#vite-plugin-ssr_pageContext")
+            ?: return@runCatching emptyList()
+        val json = element.data().ifBlank { element.html() }
+        val records = jsonPath.parse(json)
+            .read<List<Any?>>("$.pageContext.pageProps.pageData.bookInfo.records[*]")
+
+        records.mapNotNull { raw ->
+            val item = raw as? Map<*, *> ?: return@mapNotNull null
+            val id = firstString(item, "bid", "bookId", "BookId")
+                ?.takeIf { it.matches(Regex("\\d{5,}")) } ?: return@mapNotNull null
+            val name = firstString(item, "bName", "bookName", "name") ?: return@mapNotNull null
+            val author = firstString(item, "bAuth", "author").orEmpty()
+            SearchResult(id, name, author)
+        }.distinctBy { it.bookId }
+    }.getOrNull()
+
+    /** DOM 兜底：结果项为 a[data-bid]，书名/作者取带固定前缀的类名。 */
+    private fun fromSearchHtml(body: String): List<SearchResult> {
         val doc = Jsoup.parse(body)
         val result = LinkedHashMap<String, SearchResult>()
-        doc.select("a[href]").forEach { link ->
-            val href = link.attr("href")
-            val id = Regex("/(?:info|book)/(\\d{5,})(?:/|[?#]|$)").find(href)?.groupValues?.get(1)
-                ?: extractBookId(href) ?: return@forEach
-            val box = link.parents().firstOrNull { parent ->
-                parent.select("a[href]").size <= 8 && parent.text().length in 2..500
-            } ?: link
-            val name = (link.attr("title").ifBlank { link.text() }).trim()
+        doc.select("[data-bid]").forEach { node ->
+            val id = node.attr("data-bid").trim()
+                .takeIf { it.matches(Regex("\\d{5,}")) } ?: return@forEach
+            val name = node.selectFirst("[class*=searchBookName]")?.text()?.trim()
+                ?: node.attr("title").removeSuffix("在线阅读").trim()
             if (name.isBlank() || name.length > 120) return@forEach
-            val author = Regex("(?:作者|作\\\\者)\\s*[:：]?\\s*([^\\s|·/]{1,40})")
-                .find(box.text())?.groupValues?.getOrNull(1).orEmpty()
+            val author = node.selectFirst("[class*=searchBookAuthor]")?.text()?.trim().orEmpty()
             result.putIfAbsent(id, SearchResult(id, name, author))
+        }
+        // 极旧版页面兜底：a[href] 里直接带 /info/<id>
+        if (result.isEmpty()) {
+            doc.select("a[href]").forEach { link ->
+                val href = link.attr("href")
+                val id = Regex("/(?:info|book)/(\\d{5,})(?:/|[?#]|$)").find(href)
+                    ?.groupValues?.getOrNull(1) ?: return@forEach
+                val name = link.text().trim()
+                if (name.isBlank() || name.length > 120) return@forEach
+                result.putIfAbsent(id, SearchResult(id, name, ""))
+            }
         }
         return result.values.toList()
     }
@@ -599,6 +673,25 @@ object QidianParagraphComment {
             .url(url)
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/json,text/html,application/xhtml+xml")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            response.body?.string()
+        }
+    }.getOrNull()
+
+    /**
+     * 以浏览器身份抓取网页。
+     * 搜索结果页对 App UA 与浏览器 UA 都返回 SSR 内容，但页面本身是给浏览器用的，
+     * 用浏览器 UA + 站内 Referer 更不容易被风控（App UA 命中验证码后会被降级成空壳页）。
+     */
+    private fun webGet(url: String): String? = runCatching {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", WEB_USER_AGENT)
+            .header("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
+            .header("Accept-Language", "zh-CN,zh;q=0.9")
+            .header("Referer", "https://m.qidian.com/")
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@use null
