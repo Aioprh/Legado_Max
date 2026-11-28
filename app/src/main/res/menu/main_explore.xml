@@ -51,15 +51,10 @@
 
     </item>
 
-    <item
-        android:id="@+id/menu_group"
-        android:title="@string/group"
-        android:icon="@drawable/ic_groups"
-        app:showAsAction="always">
-
-        <menu />
-
-    </item>
+    <!--
+        分组筛选已迁移到页面内的分组胶囊条（ExploreFilterBar），
+        不再占用标题栏菜单位，避免同一功能两处入口。
+    -->
 
     <item
         android:id="@+id/menu_reload_book_source"

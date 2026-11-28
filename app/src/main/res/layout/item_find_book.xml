@@ -1,84 +1,121 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    发现页「书源卡片」条目。
+
+    结构：首字徽标 +（书源名 / 分组副标题）+ 展开箭头，展开后下方追加分类标签区。
+    条目根布局自带外边距与卡片背景，id 与旧版保持一致（tv_name / iv_status /
+    rotate_loading / flexbox / ll_title），避免改动 ExploreAdapter 的既有逻辑。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="10dp"
-    android:layout_marginEnd="10dp"
+    android:layout_marginStart="16dp"
     android:layout_marginTop="4dp"
+    android:layout_marginEnd="16dp"
     android:layout_marginBottom="4dp"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:focusable="true"
+    android:background="@drawable/bg_explore_source_card"
     android:clipToOutline="true"
-    android:background="@drawable/bg_explore_source_card">
+    android:focusable="true"
+    android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/ll_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-                android:paddingStart="18dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
         android:background="@android:color/transparent"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp">
 
         <TextView
-            android:id="@+id/tv_name"
+            android:id="@+id/tv_badge"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_explore_badge"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/primaryText"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            tools:text="番" />
+
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
-            android:textColor="@color/primaryText"
-            android:textSize="15sp"
-            android:letterSpacing="0.01"
-            android:textStyle="bold"
-            tools:text="起点中文" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/primaryText"
+                android:textSize="15.5sp"
+                android:textStyle="bold"
+                tools:text="番茄小说" />
+
+            <TextView
+                android:id="@+id/tv_source_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/secondaryText"
+                android:textSize="11.5sp"
+                tools:text="发现源" />
+
+        </LinearLayout>
 
         <io.legado.app.ui.widget.anima.RotateLoading
             android:id="@+id/rotate_loading"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:visibility="gone"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:layout_gravity="center"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="6dp"
+            android:visibility="gone"
             app:loading_width="1dp"
             tools:ignore="RtlHardcoded" />
 
         <ImageView
             android:id="@+id/iv_status"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:src="@drawable/ic_arrow_right"
             app:tint="@color/secondaryText"
             tools:ignore="ContentDescription" />
 
     </LinearLayout>
 
-    <FrameLayout
+    <!--
+        展开后的分类标签区。FlexboxLayout 折叠时 gone，卡片高度即标题行；
+        展开时由 paddingBottom 提供卡片底部留白（14dp - 标签自身 3dp 外边距 = 11dp 视觉对齐）。
+    -->
+    <com.google.android.flexbox.FlexboxLayout
+        android:id="@+id/flexbox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="0dp"
-        android:layout_gravity="center">
-
-        <com.google.android.flexbox.FlexboxLayout
-            android:id="@+id/flexbox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:padding="3dp"
-            android:layout_marginTop="2dp"
-            android:visibility="gone"
-            app:dividerDrawable="@drawable/shape_space_divider"
-            app:flexDirection="row"
-            app:flexWrap="wrap"
-            app:showDivider="middle" />
-
-    </FrameLayout>
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="11dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="11dp"
+        android:paddingBottom="9dp"
+        android:visibility="gone"
+        app:dividerDrawable="@drawable/shape_space_divider"
+        app:flexDirection="row"
+        app:flexWrap="wrap"
+        app:showDivider="middle" />
 
 </LinearLayout>

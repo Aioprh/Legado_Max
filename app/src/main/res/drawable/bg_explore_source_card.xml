@@ -1,17 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    发现页书源卡片背景。
+
+    三层状态：展开（state_selected）→ 按压 → 常态。
+    全部使用主题色令牌（surface_card / border_card_surface 及其按压、选中变体），
+    白天与夜间自动切换；不再使用硬编码的玻璃渐变，避免暗色主题下卡片发白。
+-->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_card_selected" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/border_card_surface_selected" />
+        </shape>
+    </item>
+
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#D4FFFFFF" android:endColor="#82CFE0EA" android:type="linear" />
-            <corners android:radius="24dp" />
-            <stroke android:width="1dp" android:color="#70FFFFFF" />
+            <solid android:color="@color/surface_card_pressed" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/border_card_surface" />
         </shape>
     </item>
+
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#B8F8FCFF" android:endColor="#5FCFE0EA" android:type="linear" />
-            <corners android:radius="24dp" />
-            <stroke android:width="1dp" android:color="#52FFFFFF" />
+            <solid android:color="@color/surface_card" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/border_card_surface" />
         </shape>
     </item>
+
 </selector>

@@ -17,9 +17,11 @@ import android.widget.AutoCompleteTextView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import android.view.SubMenu
 import android.view.View
-import androidx.appcompat.widget.SearchView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.widget.NestedScrollView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.core.os.bundleOf
@@ -60,7 +62,6 @@ import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiTitleTypeface
 import io.legado.app.lib.theme.primaryColor
-import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.lib.theme.surface.SurfaceStyles
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.webBook.WebBook
@@ -74,13 +75,14 @@ import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.login.SourceLoginJsExtensions
 import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.main.MainFragmentInterface
+import io.legado.app.ui.main.explore.components.ExploreFilterBar
+import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.ExpandableTagSelector
 import io.legado.app.ui.widget.RoundedTagBarView
 import io.legado.app.ui.widget.RowUiDialog
 import io.legado.app.ui.widget.SourceSelectDialog
 import io.legado.app.ui.widget.menu.SurfacePopupMenu
 import io.legado.app.utils.applyStatusBarPadding
-import io.legado.app.utils.applyTint
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChange
@@ -93,7 +95,6 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
-import io.legado.app.utils.transaction
 import io.legado.app.utils.gone
 import io.legado.app.utils.visible
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -134,17 +135,14 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private val adapter by lazy { ExploreAdapter(requireContext(), this) }
     private val discoverBookAdapter by lazy { ExploreShowAdapter(requireContext(), this) }
     private val linearLayoutManager by lazy { LinearLayoutManager(context) }
-    private val searchView: SearchView by lazy {
-        binding.titleBar.findViewById(R.id.search_view)
-    }
     // 列表项差异比较回调
     private val diffItemCallBack = ExploreDiffItemCallBack()
-    // 书源分组集合
-    private val groups = linkedSetOf<String>()
+    // Compose 筛选栏状态：搜索词 / 可用分组 / 当前选中分组（null = 全部）
+    private var exploreQuery by mutableStateOf("")
+    private var exploreGroupItems by mutableStateOf<List<String>>(emptyList())
+    private var exploreSelectedGroup by mutableStateOf<String?>(null)
     // 发现数据流任务
     private var exploreFlowJob: Job? = null
-    // 分组菜单
-    private var groupsMenu: SubMenu? = null
     // 排序方式
     private var sort = BookSourceSort.Default
     // 是否升序排序
@@ -223,7 +221,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             if (usingModernDiscovery) {
                 loadDiscoverBooks(reset = true)
             } else {
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
         }
         // 新版发现页隐藏 TitleBar 后，状态栏 inset 必须加在整个内容容器上。
@@ -246,21 +244,70 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             }
         }
         updateMainBottomPadding((activity as? MainActivity)?.mainContentBottomPadding() ?: 0)
+        initExploreFilterBar()
         applyDiscoveryMode(loadData = false)
+    }
+
+    /**
+     * 初始化 Compose 筛选栏（搜索 + 分组胶囊）。
+     * 筛选栏只驱动经典模式的数据流，切到新版发现时整块隐藏。
+     */
+    private fun initExploreFilterBar() {
+        binding.composeExploreFilter.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+        )
+        binding.composeExploreFilter.setContent {
+            LegadoTheme {
+                ExploreFilterBar(
+                    query = exploreQuery,
+                    groups = exploreGroupItems,
+                    selectedGroup = exploreSelectedGroup,
+                    onQueryChange = { newQuery ->
+                        if (exploreQuery != newQuery) {
+                            exploreQuery = newQuery
+                            // 关键词优先：一旦开始输入就解除分组限制，避免“输入了却没反应”
+                            if (newQuery.isNotBlank() && exploreSelectedGroup != null) {
+                                exploreSelectedGroup = null
+                            }
+                            upExploreData(currentExploreKey())
+                        }
+                    },
+                    onGroupSelect = { newGroup ->
+                        if (exploreSelectedGroup != newGroup) {
+                            exploreSelectedGroup = newGroup
+                            // 点分组即离开关键词检索，两者不叠加过滤
+                            if (exploreQuery.isNotEmpty()) {
+                                exploreQuery = ""
+                            }
+                            upExploreData(currentExploreKey())
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    /**
+     * 经典模式的筛选条件：分组优先于关键词，两者都为空时返回 null（不过滤）。
+     */
+    private fun currentExploreKey(): String? {
+        exploreSelectedGroup?.let { return "group:$it" }
+        return exploreQuery.trim().ifBlank { null }
+    }
+
+    private fun updateExploreSubtitle(count: Int) {
+        binding.titleBar.subtitle = getString(R.string.explore_source_count, count)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu) {
         super.onCompatCreateOptionsMenu(menu)
         if (usingModernDiscovery) {
-            groupsMenu = null
             return
         }
         menuInflater.inflate(R.menu.main_explore, menu)
-        groupsMenu = menu.findItem(R.id.menu_group)?.subMenu
         val sortSubMenu = menu.findItem(R.id.action_sort).subMenu
         sortSubMenu?.findItem(R.id.menu_sort_desc)?.isChecked = !sortAscending
         sortSubMenu?.setGroupCheckable(R.id.menu_group_sort, true, true)
-        upGroupsMenu()
     }
 
     override fun onPrepareOptionsMenu(menu: Menu) {
@@ -277,9 +324,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         usingModernDiscovery = modern
         binding.titleBar.isGone = modern
         binding.llModernDiscovery.isVisible = modern
-        binding.rvFind.isGone = modern
-        binding.tvEmptyMsg.isGone = modern
-        searchView.isGone = modern
+        binding.llClassicExplore.isGone = modern
         if (!loadData) {
             activity?.invalidateOptionsMenu()
             return
@@ -420,12 +465,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun initClassicMode() {
         if (!oldModeInitialized) {
             oldModeInitialized = true
-            initSearchView()
             initRecyclerView()
             initGroupData()
         }
         if (exploreFlowJob?.isActive != true) {
-            upExploreData(searchView.query?.toString())
+            upExploreData(currentExploreKey())
         }
     }
 
@@ -465,22 +509,6 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         selectedDiscoverMajorGroup = null
         selectedDiscoverTagIndex = -1
         selectedDiscoverUrlIndex = -1
-    }
-
-    private fun initSearchView() {
-        searchView.applyTint(primaryTextColor)
-        searchView.isSubmitButtonEnabled = true
-        searchView.queryHint = getString(R.string.screen_find)
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                return false
-            }
-
-            override fun onQueryTextChange(newText: String?): Boolean {
-                upExploreData(newText)
-                return false
-            }
-        })
     }
 
     private fun initDiscoverRecycler() {
@@ -882,6 +910,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 UiCorner.actionRadius(context)
             )
             tvName.text = source.bookSourceName
+            tvBadge.gone()
+            tvSourceMeta.gone()
             ivStatus.gone()
             flexbox.visible()
             rotateLoading.visible()
@@ -2081,10 +2111,14 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 )
                 .conflate()
                 .distinctUntilChanged()
-                .collect {
-                    groups.clear()
-                    groups.addAll(it)
-                    upGroupsMenu()
+                .collect { groupList ->
+                    exploreGroupItems = groupList.toList()
+                    // 分组被删除或改名后，原选中项可能已不存在，回落到“全部”
+                    val selected = exploreSelectedGroup
+                    if (selected != null && selected !in groupList) {
+                        exploreSelectedGroup = null
+                        upExploreData(currentExploreKey())
+                    }
                     delay(500)
                 }
         }
@@ -2147,10 +2181,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 AppDatabase.BOOK_SOURCE_TABLE_NAME
             ).catch {
                 AppLog.put("发现界面更新数据出错", it)
-            }.conflate().flowOn(IO).collect {
+            }.conflate().flowOn(IO).collect { sourceList ->
                 binding.swipeRefreshLayout.isRefreshing = false
-                binding.tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
-                adapter.setItems(it, diffItemCallBack)
+                binding.llExploreEmpty.isGone = sourceList.isNotEmpty()
+                updateExploreSubtitle(sourceList.size)
+                adapter.setItems(sourceList, diffItemCallBack)
                 binding.rvFind.post {
                     binding.rvFind.refreshSystemScrollBar()
                 }
@@ -2173,7 +2208,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     override fun onPause() {
         if (!usingModernDiscovery) {
             adapter.upResumed(false)
-            searchView.clearFocus()
+            binding.composeExploreFilter.clearFocus()
             adapter.onPause()
         }
         super.onPause()
@@ -2183,7 +2218,6 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         stopModernMode()
         oldModeInitialized = false
         modernModeInitialized = false
-        groupsMenu = null
         super.onDestroyView()
     }
 
@@ -2196,13 +2230,6 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         binding.rvDiscoverBooks.updatePadding(bottom = 14.dpToPx() + bottomPadding)
     }
 
-    private fun upGroupsMenu() = groupsMenu?.transaction { subMenu ->
-        subMenu.removeGroup(R.id.menu_group_text)
-        groups.forEach {
-            subMenu.add(R.id.menu_group_text, Menu.NONE, Menu.NONE, it)
-        }
-    }
-
     override val scope: CoroutineScope
         get() = viewLifecycleOwner.lifecycleScope
 
@@ -2211,7 +2238,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         if (usingModernDiscovery) return
         if (item.itemId == R.id.menu_reload_book_source) {
             adapter.reloadExplore()
-            upExploreData(searchView.query?.toString())
+            upExploreData(currentExploreKey())
             return
         }
         if (item.itemId == R.id.menu_switch_modern_discovery) {
@@ -2222,41 +2249,38 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             R.id.menu_sort_desc -> {
                 sortAscending = !sortAscending
                 item.isChecked = !sortAscending
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
 
             R.id.menu_sort_manual -> {
                 item.isChecked = true
                 sort = BookSourceSort.Default
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
 
             R.id.menu_sort_name -> {
                 item.isChecked = true
                 sort = BookSourceSort.Name
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
 
             R.id.menu_sort_url -> {
                 item.isChecked = true
                 sort = BookSourceSort.Url
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
 
             R.id.menu_sort_time -> {
                 item.isChecked = true
                 sort = BookSourceSort.Update
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
 
             R.id.menu_sort_respondTime -> {
                 item.isChecked = true
                 sort = BookSourceSort.Respond
-                upExploreData(searchView.query?.toString())
+                upExploreData(currentExploreKey())
             }
-        }
-        if (item.groupId == R.id.menu_group_text) {
-            searchView.setQuery("group:${item.title}", true)
         }
     }
 

@@ -107,6 +107,11 @@
     <color name="background_card_surface">#0F000000</color>
     <color name="border_card_surface">#1A000000</color>
 
+    <!-- 发现页书源卡片：按压态与展开态（中性色，不绑定主题强调色） -->
+    <color name="surface_card_pressed">#F0F3F7</color>
+    <color name="surface_card_selected">#ECF1F8</color>
+    <color name="border_card_surface_selected">#33000000</color>
+
     <!-- 目录专用：当前章节使用中性浅灰，不使用粉色主题强调 -->
     <color name="toc_current_bg">#FFECECEC</color>
     <color name="toc_current_border">#FFD2D2D2</color>

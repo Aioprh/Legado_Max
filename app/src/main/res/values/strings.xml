@@ -1022,6 +1022,10 @@
     <string name="search_content">Search content</string>
     <string name="rss_source_empty">Empty now!</string>
     <string name="explore_empty">Empty now!</string>
+    <string name="explore_source_count">%1$d sources</string>
+    <string name="explore_source_ungrouped">Ungrouped</string>
+    <string name="explore_empty_title">No discovery sources found</string>
+    <string name="explore_empty_hint">Try another keyword or group. If you have never added one, enable a discovery rule for a book source in source management.</string>
     <string name="page_key_set_help">Focusing on the input box and pressing a physical key will automatically enter the value of the key, and multiple keys will be automatically separated by commas.</string>
     <string name="theme_name">Theme name</string>
     <string name="auto_clear_expired">"Clear expired search histories automatically "</string>

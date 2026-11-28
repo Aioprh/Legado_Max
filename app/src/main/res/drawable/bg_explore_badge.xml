@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    发现页书源卡片左侧首字徽标底。
+
+    只是布局预览与兜底样式：运行时由 ExploreAdapter 按主题强调色生成
+    （浅色底 + 强调色文字；展开时反转为实心强调色 + 对比色文字）。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/background_card" />
+    <corners android:radius="13dp" />
+</shape>

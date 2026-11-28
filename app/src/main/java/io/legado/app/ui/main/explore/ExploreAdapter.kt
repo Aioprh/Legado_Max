@@ -2,6 +2,7 @@ package io.legado.app.ui.main.explore
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -62,6 +63,7 @@ import io.legado.app.help.webView.WebViewPool.scheduleInlineContentFit
 import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.login.SourceLoginActivity
 import io.legado.app.ui.login.SourceLoginJsExtensions
@@ -74,6 +76,9 @@ import io.legado.app.utils.GSON
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.activity
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.splitNotBlank
+import io.legado.app.utils.ColorUtils
+import io.legado.app.constant.AppPattern
 import io.legado.app.utils.gone
 import io.legado.app.utils.invisible
 import io.legado.app.utils.longSnackbar
@@ -172,9 +177,16 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
             // 设置最后一项的底部内边距
             // 发现源卡片高度完全由标题内容和控件自身尺寸决定，避免额外根布局内边距撑高卡片。
             root.setPadding(0, 0, 0, 0)
-            // 只在完整刷新时更新书源名称
+            // 整张卡片可点：让按压反馈覆盖卡片全宽（标题行之外的空白区也能展开/折叠）
+            root.setOnClickListener { llTitle.performClick() }
+            // 展开态：卡片切换选中态背景与箭头方向，徽标反转为实心强调色
+            val isExpanded = expandedSourceUrl == item.bookSourceUrl
+            root.isSelected = isExpanded
+            upExploreSourceBadge(binding, item, isExpanded)
+            // 只在完整刷新时更新书源名称与分组副标题
             if (payloads.isEmpty()) {
                 tvName.text = item.bookSourceName
+                tvSourceMeta.text = exploreSourceMeta(item)
             }
             
             // 解析 payload 类型，区分不同的刷新场景
@@ -235,6 +247,58 @@ class ExploreAdapter(context: Context, val callBack: CallBack) :
                 }
             }
         }
+    }
+
+    /**
+     * 书源卡片左侧首字徽标。
+     *
+     * 常态是强调色淡底 + 强调色文字；展开后反转为实心强调色 + 对比色文字，
+     * 让“当前正在浏览哪个书源”在长列表里一眼可辨。
+     */
+    private fun upExploreSourceBadge(
+        binding: ItemFindBookBinding,
+        item: BookSourcePart,
+        expanded: Boolean
+    ) {
+        val accent = context.accentColor
+        val badge = binding.tvBadge
+        val initial = exploreSourceInitial(item.bookSourceName)
+        if (badge.text.toString() != initial) {
+            badge.text = initial
+        }
+        val badgeColor = if (expanded) {
+            accent
+        } else {
+            (accent and 0x00FFFFFF) or (0x22 shl 24)
+        }
+        badge.background = UiCorner.rounded(badgeColor, 13.dpToPx().toFloat())
+        badge.setTextColor(
+            when {
+                !expanded -> accent
+                ColorUtils.isColorLight(accent) -> Color.BLACK
+                else -> Color.WHITE
+            }
+        )
+    }
+
+    /**
+     * 徽标首字：跳过 ✿、emoji 之类的装饰符号，取第一个文字/数字字符。
+     */
+    private fun exploreSourceInitial(name: String): String {
+        val trimmed = name.trim()
+        val letter = trimmed.firstOrNull { it.isLetterOrDigit() }
+        return (letter ?: trimmed.firstOrNull())?.uppercaseChar()?.toString().orEmpty()
+    }
+
+    /**
+     * 卡片副标题：优先显示第一个书源分组，没有分组时显示“未分组”。
+     */
+    private fun exploreSourceMeta(item: BookSourcePart): String {
+        val group = item.bookSourceGroup
+            ?.splitNotBlank(AppPattern.splitGroupRegex)
+            ?.firstOrNull()
+            ?.trim()
+        return group ?: context.getString(R.string.explore_source_ungrouped)
     }
 
     /**
