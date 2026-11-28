@@ -2,6 +2,7 @@ package io.legado.app.ui.main.explore
 
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
@@ -60,6 +61,7 @@ import io.legado.app.help.source.exploreKinds
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.lib.theme.accentColor
+import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.lib.theme.applyUiTitleTypeface
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.lib.theme.surface.SurfaceStyles
@@ -213,7 +215,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         usingModernDiscovery = AppConfig.modernDiscoveryPage
         discoveryModeLoaded = false
         binding.swipeRefreshLayout.setColorSchemeColors(accentColor)
-        binding.swipeRefreshLayout.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
+        // 内容层已延伸到屏幕顶部，下拉圆环整体下移到标题栏下方，避免压在状态栏上
+        binding.swipeRefreshLayout.setProgressViewOffset(true, 12.dpToPx(), 96.dpToPx())
         binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ ->
             currentDiscoverScrollTarget()?.canScrollVertically(-1) == true
         }
@@ -245,7 +248,57 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         }
         updateMainBottomPadding((activity as? MainActivity)?.mainContentBottomPadding() ?: 0)
         initExploreFilterBar()
+        setupClassicFloatingHeader()
         applyDiscoveryMode(loadData = false)
+    }
+
+    /**
+     * 经典模式顶部栏透明悬浮：
+     * TitleBar 覆盖在列表之上，悬浮头部里的占位 View 撑出标题栏高度，
+     * 列表顶部留白按「标题栏 + 筛选栏」实测高度补齐，滚动时卡片从标题下方穿过。
+     */
+    private fun setupClassicFloatingHeader() {
+        binding.titleBar.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
+            if (bottom != oldBottom) {
+                val lp = binding.spClassicHeaderTop.layoutParams
+                if (lp.height != bottom) {
+                    lp.height = bottom
+                    binding.spClassicHeaderTop.layoutParams = lp
+                }
+            }
+        }
+        binding.llClassicHeader.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val height = bottom - top
+            if (height != oldBottom - oldTop && height > 0) {
+                binding.rvFind.updatePadding(top = height + 2.dpToPx())
+            }
+        }
+        // 首帧兜底：TitleBar 已测量完成时先把占位高度补上，避免头部短暂顶到状态栏
+        binding.titleBar.post {
+            val height = binding.titleBar.height
+            if (height > 0) {
+                val lp = binding.spClassicHeaderTop.layoutParams
+                if (lp.height != height) {
+                    lp.height = height
+                    binding.spClassicHeaderTop.layoutParams = lp
+                }
+            }
+        }
+        upClassicHeaderScrim()
+    }
+
+    /**
+     * 悬浮头部背景：主题背景色自上而下渐隐到透明。
+     * 顶部实色保证状态栏与标题在卡片滚过时仍可读，底部透明保留穿透感。
+     */
+    private fun upClassicHeaderScrim() {
+        val background = requireContext().backgroundColor
+        // 四段等分：前 3/4 保持实色盖住状态栏、标题与搜索框，
+        // 最后 1/4 渐隐到透明，分组胶囊区与卡片自然衔接。
+        binding.llClassicHeader.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(background, background, background, background and 0x00FFFFFF)
+        )
     }
 
     /**

@@ -5,14 +5,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <io.legado.app.ui.widget.TitleBar
-        android:id="@+id/title_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:attachToActivity="false"
-        app:layout_constraintTop_toTopOf="parent"
-        app:title="@string/discovery" />
-
+    <!--
+        内容层延伸到屏幕顶部：标题栏改为透明悬浮层，列表从它下方穿过。
+        状态栏与标题栏的让位交给悬浮头部里的占位 View（代码按 TitleBar 实测高度设置）。
+    -->
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipe_refresh_layout"
         android:layout_width="0dp"
@@ -20,85 +16,101 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar">
+        app:layout_constraintTop_toTopOf="parent">
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
             <!--
-                经典模式：Compose 筛选栏（搜索 + 分组胶囊）+ 书源卡片列表。
-                筛选栏固定在列表上方，向下滚动时保持可见，避免长列表里反复回顶筛选。
+                经典模式：书籍列表铺满整个内容区，搜索 + 分组筛选作为悬浮头部覆盖在列表上方。
+                列表顶部留白由代码按悬浮头部实测高度补齐，配合 clipToPadding=false，
+                滚动时条目从标题栏与筛选栏下方穿过，而不是被切在头部下边缘。
             -->
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/ll_classic_explore"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical">
+                android:clipChildren="false"
+                android:clipToPadding="false">
 
-                <androidx.compose.ui.platform.ComposeView
-                    android:id="@+id/compose_explore_filter"
+                <io.legado.app.ui.widget.recycler.RecyclerViewAtPager2
+                    android:id="@+id/rv_find"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingTop="6dp"
+                    android:scrollbars="none"
+                    tools:listitem="@layout/item_find_book" />
 
-                <FrameLayout
+                <LinearLayout
+                    android:id="@+id/ll_explore_empty"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingStart="40dp"
+                    android:paddingEnd="40dp"
+                    android:visibility="gone">
 
-                    <io.legado.app.ui.widget.recycler.RecyclerViewAtPager2
-                        android:id="@+id/rv_find"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:clipToPadding="false"
-                        android:paddingTop="6dp"
-                        android:scrollbars="none"
-                        tools:listitem="@layout/item_find_book" />
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_explore_empty_badge"
+                        android:contentDescription="@null"
+                        android:padding="16dp"
+                        android:src="@drawable/ic_search"
+                        app:tint="@color/secondaryText" />
 
-                    <LinearLayout
-                        android:id="@+id/ll_explore_empty"
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical"
-                        android:paddingStart="40dp"
-                        android:paddingEnd="40dp"
-                        android:visibility="gone">
+                        android:layout_marginTop="14dp"
+                        android:text="@string/explore_empty_title"
+                        android:textColor="@color/primaryText"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
 
-                        <ImageView
-                            android:layout_width="56dp"
-                            android:layout_height="56dp"
-                            android:background="@drawable/bg_explore_empty_badge"
-                            android:contentDescription="@null"
-                            android:padding="16dp"
-                            android:src="@drawable/ic_search"
-                            app:tint="@color/secondaryText" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/explore_empty_hint"
+                        android:textColor="@color/secondaryText"
+                        android:textSize="12.5sp" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
-                            android:text="@string/explore_empty_title"
-                            android:textColor="@color/primaryText"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                </LinearLayout>
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:gravity="center"
-                            android:lineSpacingExtra="2dp"
-                            android:text="@string/explore_empty_hint"
-                            android:textColor="@color/secondaryText"
-                            android:textSize="12.5sp" />
+                <!--
+                    悬浮头部：占位 View 撑出标题栏高度（代码按 TitleBar 实测高度设置），
+                    其下是搜索框与分组胶囊。整块背景为「主题背景色 -> 透明」的竖向渐变，
+                    既保证标题与搜索框在滚动的卡片上仍可读，又保留穿透感。
+                -->
+                <LinearLayout
+                    android:id="@+id/ll_classic_header"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:paddingBottom="6dp">
 
-                    </LinearLayout>
+                    <Space
+                        android:id="@+id/sp_classic_header_top"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp" />
 
-                </FrameLayout>
+                    <androidx.compose.ui.platform.ComposeView
+                        android:id="@+id/compose_explore_filter"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
 
-            </LinearLayout>
+                </LinearLayout>
+
+            </FrameLayout>
 
             <!--
                 新版发现页（保持原有结构）：整块内容 + 浮在书籍列表之上的头部。
@@ -349,5 +361,19 @@
         </FrameLayout>
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!--
+        标题栏：透明、无阴影，作为悬浮层盖在内容之上（声明在最后以保证 z 序）。
+        背景不设颜色，滚动时卡片从「发现 / N 个发现源」下方穿过。
+    -->
+    <io.legado.app.ui.widget.TitleBar
+        android:id="@+id/title_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:elevation="0dp"
+        app:attachToActivity="false"
+        app:layout_constraintTop_toTopOf="parent"
+        app:title="@string/discovery" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
