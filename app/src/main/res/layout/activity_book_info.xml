@@ -16,7 +16,8 @@
 
                     <!-- 封面 -->
                     <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="10dp" android:paddingBottom="22dp">
-                        <androidx.cardview.widget.CardView android:id="@+id/iv_cover_c" android:layout_width="132dp" android:layout_height="188dp" android:layout_gravity="center_horizontal" app:cardCornerRadius="16dp" app:cardElevation="10dp" app:cardPreventCornerOverlap="true">
+                        <!-- 卡片高度跟随封面实测的 3:4 尺寸，避免底部露出卡片白底 -->
+                        <androidx.cardview.widget.CardView android:id="@+id/iv_cover_c" android:layout_width="132dp" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" app:cardCornerRadius="16dp" app:cardElevation="10dp" app:cardPreventCornerOverlap="false">
                             <io.legado.app.ui.widget.image.CoverImageView android:id="@+id/iv_cover" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@string/img_cover" android:scaleType="centerCrop" android:src="@drawable/image_cover_default" />
                         </androidx.cardview.widget.CardView>
                     </FrameLayout>
