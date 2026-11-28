@@ -1,0 +1,50 @@
+name: Build Explore UI Debug
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build AppMax Debug
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleAppMaxDebug --build-cache --parallel --no-daemon
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          find app/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
+          ls -la out
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: legado-explore-ui-debug
+          path: out/*.apk
+          retention-days: 14
