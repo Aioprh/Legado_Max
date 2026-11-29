@@ -12,6 +12,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -139,6 +140,13 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
         adapter.upResumed(false)
     }
 
+    override fun onDestroyView() {
+        // 视图销毁会取消 pending 的请求协程，这里同步复位，避免下次重建后卡在 loading
+        loading = false
+        posting = false
+        super.onDestroyView()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         // 释放语音播放器，避免页面关闭后继续占用
@@ -232,6 +240,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
     // ---------- 段评列表 ----------
 
     private fun loadPage(nextPage: Int) {
+        if (!isAdded || view == null) return
         if (loading) return
         loading = true
         if (nextPage == 1) {
@@ -241,7 +250,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
         } else {
             updateFooter(FooterState.LOADING)
         }
-        execute {
+        execute(viewLifecycleOwner.lifecycleScope) {
             val url = buildCommentsUrl(nextPage)
             val body = fetchBody(url)
             val items = body?.let { parseComments(it) }.orEmpty()
@@ -304,8 +313,11 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
      * 用配置项 post 执行，确保发生在本次数据提交（hasMore/页码）完成之后，避免同帧内重复触发同一页。
      */
     private fun maybeLoadMore() {
+        // 视图已销毁时不再触碰 binding：adapter 的 DiffUtil 回调可能晚于 onDestroyView
+        if (!isAdded || view == null) return
         val rv = binding.recyclerView
         rv.post {
+            if (view == null) return@post
             if (loading || !hasMore) return@post
             if (isRemoving || isDetached) return@post
             val lm = rv.layoutManager as? LinearLayoutManager ?: return@post
@@ -379,6 +391,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
             adapter.setItems(sortedVisibleItems(), commentDiff)
             binding.recyclerView.postDelayed({
                 suppressAutoLoad = false
+                if (view == null) return@postDelayed
                 if (!isRemoving && !isDetached) maybeLoadMore()
             }, 300)
         }
@@ -479,7 +492,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
         }
         item.repliesLoading = true
         adapter.updateItem(item)
-        execute {
+        execute(viewLifecycleOwner.lifecycleScope) {
             val body = fetchBody(buildRepliesUrl(item))
             val replies = body?.let { parseReplies(it) }.orEmpty()
             withContext(Dispatchers.Main) {
@@ -521,7 +534,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
         if (url.isBlank()) return
         posting = true
         binding.tvSend.isEnabled = false
-        execute {
+        execute(viewLifecycleOwner.lifecycleScope) {
             val body = fetchBody(url)
             withContext(Dispatchers.Main) {
                 posting = false
@@ -574,7 +587,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
     private fun loadAudio(item: ParagraphCommentItem) {
         item.audioLoading = true
         adapter.updateItem(item)
-        execute {
+        execute(viewLifecycleOwner.lifecycleScope) {
             val body = fetchBody(buildAudioUrl())
             val audioUrl = body?.let { findAudioUrl(it, item.id) }.orEmpty()
             withContext(Dispatchers.Main) {
