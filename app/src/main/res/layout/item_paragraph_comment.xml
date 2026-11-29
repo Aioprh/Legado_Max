@@ -24,9 +24,9 @@
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:id="@+id/ll_images" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="8dp" android:orientation="horizontal" android:visibility="gone" tools:visibility="visible">
-        <ImageView android:id="@+id/iv_img_1" android:layout_width="0dp" android:layout_height="112dp" android:layout_weight="1" android:scaleType="centerCrop" android:contentDescription="@null" />
-        <ImageView android:id="@+id/iv_img_2" android:layout_width="0dp" android:layout_height="112dp" android:layout_marginStart="4dp" android:layout_weight="1" android:scaleType="centerCrop" android:contentDescription="@null" />
-        <ImageView android:id="@+id/iv_img_3" android:layout_width="0dp" android:layout_height="112dp" android:layout_marginStart="4dp" android:layout_weight="1" android:scaleType="centerCrop" android:contentDescription="@null" />
+        <io.legado.app.ui.widget.image.CommentImageView android:id="@+id/iv_img_1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@null" />
+        <io.legado.app.ui.widget.image.CommentImageView android:id="@+id/iv_img_2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:contentDescription="@null" />
+        <io.legado.app.ui.widget.image.CommentImageView android:id="@+id/iv_img_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:contentDescription="@null" />
     </LinearLayout>
     <TextView android:id="@+id/tv_audio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="8dp" android:background="@drawable/bg_tag" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:textColor="@color/tv_text_summary" android:textSize="12sp" android:visibility="gone" tools:text="▶ 语音评论" tools:visibility="visible" />
     <LinearLayout android:id="@+id/reply_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="8dp" android:orientation="vertical" android:visibility="gone" tools:visibility="visible" />

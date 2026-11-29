@@ -1,17 +1,22 @@
 package io.legado.app.ui.widget.dialog
 
 import android.content.Context
+import android.graphics.drawable.Drawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ImageSpan
-import android.view.View
+import android.util.LruCache
 import android.view.ViewGroup
-import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.model.GlideUrl
 import com.bumptech.glide.load.model.LazyHeaders
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import io.legado.app.R
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
@@ -19,6 +24,7 @@ import io.legado.app.constant.AppConst
 import io.legado.app.databinding.ItemParagraphCommentBinding
 import io.legado.app.databinding.ItemParagraphReplyBinding
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.ui.widget.image.CommentImageView
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
 import io.legado.app.utils.visible
@@ -43,6 +49,11 @@ class ParagraphCommentAdapter(context: Context) :
     interface ImageListener {
         /** 点击评论/回复图片：打开大图查看 */
         fun onImageClick(url: String)
+    }
+
+    /** 已解码图片的宽高比缓存（url -> w/h），列表复用与重新绑定时避免尺寸跳变 */
+    private val imageRatioCache = object : LruCache<String, Float>(64) {
+        override fun sizeOf(key: String, value: Float): Int = 1
     }
 
     var replyListener: ReplyListener? = null
@@ -204,7 +215,10 @@ class ParagraphCommentAdapter(context: Context) :
                         reply.audio.isNotBlank() -> context.getString(R.string.paragraph_comment_voice)
                         else -> ""
                     }
-                    bindImages(replyBinding.llImages, replyBinding.ivImg1, replyBinding.ivImg2, replyBinding.ivImg3, reply.images)
+                    bindImages(
+                        replyBinding.llImages, replyBinding.ivImg1, replyBinding.ivImg2,
+                        replyBinding.ivImg3, reply.images, REPLY_IMAGE_MAX_HEIGHT_DP
+                    )
                     bindAudio(replyBinding.tvAudio, reply.audio)
                     tvTime.text = formatTime(reply.time)
                     if (reply.agree > 0) {
@@ -232,13 +246,19 @@ class ParagraphCommentAdapter(context: Context) :
         }
     }
 
-    /** 绑定评论/回复图片：单行最多 3 张，超过则只显示前 3 张；点击图片打开大图 */
+    /**
+     * 绑定评论/回复图片：最多 3 张，超过则只显示前 3 张；点击图片打开大图。
+     *
+     * 单图按原图比例自适应高度，多图固定正方形网格，
+     * 避免原先统一 112dp 高度把横图压成一条、竖图裁掉大半。
+     */
     private fun bindImages(
-        container: View,
-        img1: ImageView,
-        img2: ImageView,
-        img3: ImageView,
-        images: List<String>
+        container: LinearLayout,
+        img1: CommentImageView,
+        img2: CommentImageView,
+        img3: CommentImageView,
+        images: List<String>,
+        maxHeightDp: Int = COMMENT_IMAGE_MAX_HEIGHT_DP
     ) {
         val list = images.take(3)
         if (list.isEmpty()) {
@@ -247,17 +267,71 @@ class ParagraphCommentAdapter(context: Context) :
         }
         container.visible()
         val views = listOf(img1, img2, img3)
-        list.forEachIndexed { index, url ->
-            Glide.with(context).load(buildQidianImageModel(url))
-                .placeholder(R.drawable.image_cover_default)
-                .error(R.drawable.image_cover_default)
-                .into(views[index])
-            views[index].setOnClickListener {
-                if (url.isNotBlank()) imageListener?.onImageClick(url)
+        val single = list.size == 1
+        views.forEachIndexed { index, view ->
+            if (index >= list.size) {
+                view.gone()
+                return@forEachIndexed
             }
+            view.visible()
+            val lp = (view.layoutParams as? LinearLayout.LayoutParams)
+                ?: LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            if (single) {
+                // 单图：宽度交给控件按比例计算（wrap_content + 父级可用宽度上限）
+                view.mode = CommentImageView.Mode.SINGLE
+                view.setMaxHeightDp(maxHeightDp)
+                val cachedRatio = imageRatioCache.get(list[index])
+                if (cachedRatio != null) {
+                    view.setAspectRatio(cachedRatio)
+                } else {
+                    view.resetAspectRatio()
+                }
+                lp.width = ViewGroup.LayoutParams.WRAP_CONTENT
+                lp.weight = 0f
+            } else {
+                // 多图：等分列宽，控件内部按正方形测量
+                view.mode = CommentImageView.Mode.GRID
+                lp.width = 0
+                lp.weight = 1f
+            }
+            view.layoutParams = lp
+            loadCommentImage(view, list[index])
         }
-        for (i in list.size until 3) {
-            views[i].gone()
+    }
+
+    private fun loadCommentImage(view: CommentImageView, url: String) {
+        Glide.with(context)
+            .load(buildQidianImageModel(url))
+            .placeholder(R.drawable.bg_comment_image_placeholder)
+            .error(R.drawable.bg_comment_image_placeholder)
+            .listener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(
+                    e: GlideException?,
+                    model: Any?,
+                    target: Target<Drawable>,
+                    isFirstResource: Boolean
+                ): Boolean = false
+
+                override fun onResourceReady(
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable>?,
+                    dataSource: DataSource,
+                    isFirstResource: Boolean
+                ): Boolean {
+                    val width = resource.intrinsicWidth
+                    val height = resource.intrinsicHeight
+                    if (width > 0 && height > 0) {
+                        val ratio = width.toFloat() / height
+                        imageRatioCache.put(url, ratio)
+                        view.setAspectRatio(ratio)
+                    }
+                    return false
+                }
+            })
+            .into(view)
+        view.setOnClickListener {
+            if (url.isNotBlank()) imageListener?.onImageClick(url)
         }
     }
 
@@ -315,6 +389,10 @@ class ParagraphCommentAdapter(context: Context) :
     }
 
     companion object {
+        /** 单图最大高度：在弹窗内留出正文空间，超过则等比缩小 */
+        private const val COMMENT_IMAGE_MAX_HEIGHT_DP = 260
+        private const val REPLY_IMAGE_MAX_HEIGHT_DP = 180
+
         /** 起点段评表情码映射（与镜像站前端 qd.html 的 commentEmojiMap 一致） */
         private val COMMENT_EMOJI_MAP: Map<Int, String> = mapOf(
             1 to "👏", 2 to "🌹", 3 to "🤝", 4 to "😁", 5 to "😄", 6 to "🥺", 7 to "🙂", 8 to "😏",

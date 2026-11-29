@@ -62,33 +62,30 @@
             android:visibility="gone"
             tools:visibility="visible">
 
-            <ImageView
+            <io.legado.app.ui.widget.image.CommentImageView
                 android:id="@+id/iv_img_1"
                 android:layout_width="0dp"
-                android:layout_height="80dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@null"
-                android:scaleType="centerCrop"
                 tools:ignore="ContentDescription" />
 
-            <ImageView
+            <io.legado.app.ui.widget.image.CommentImageView
                 android:id="@+id/iv_img_2"
                 android:layout_width="0dp"
-                android:layout_height="80dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:contentDescription="@null"
-                android:scaleType="centerCrop"
                 tools:ignore="ContentDescription" />
 
-            <ImageView
+            <io.legado.app.ui.widget.image.CommentImageView
                 android:id="@+id/iv_img_3"
                 android:layout_width="0dp"
-                android:layout_height="80dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:contentDescription="@null"
-                android:scaleType="centerCrop"
                 tools:ignore="ContentDescription" />
         </LinearLayout>
 
