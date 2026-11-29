@@ -45,8 +45,12 @@ class UrlOptionDialog(context: Context, private val success: (String) -> Unit) :
         urlOption.setType(binding.editType.text.toString())
         urlOption.setWebJs(binding.editWebJs.text.toString())
         urlOption.setJs(binding.editJs.text.toString())
-        urlOption.setJs(binding.editBodyJs.text.toString())
+        urlOption.setBodyJs(binding.editBodyJs.text.toString())
         urlOption.setDnsIp(binding.editDnsIp.text.toString())
+        urlOption.setBodyBase64(
+            if (binding.cbBodyBase64.isChecked) "true" else null
+        )
+        urlOption.setResponseType(binding.editResponseType.text.toString())
         return urlOption
     }
 

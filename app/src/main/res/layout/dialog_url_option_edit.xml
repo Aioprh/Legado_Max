@@ -61,6 +61,13 @@
                     android:text="useWebView"
                     tools:ignore="HardcodedText" />
 
+                <io.legado.app.lib.theme.view.ThemeCheckBox
+                    android:id="@+id/cb_body_base64"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="bodyBase64"
+                    tools:ignore="HardcodedText" />
+
                 <io.legado.app.ui.widget.text.TextInputLayout
                     android:id="@+id/layout_method"
                     android:layout_width="match_parent"
@@ -127,6 +134,20 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="type"
+                        tools:ignore="HardcodedText,SpeakableTextPresentCheck,TouchTargetSizeCheck" />
+
+                </io.legado.app.ui.widget.text.TextInputLayout>
+
+                <io.legado.app.ui.widget.text.TextInputLayout
+                    android:id="@+id/layout_response_type"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <io.legado.app.ui.widget.text.AutoCompleteTextView
+                        android:id="@+id/edit_response_type"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="responseType (base64 / hex / bytes)"
                         tools:ignore="HardcodedText,SpeakableTextPresentCheck,TouchTargetSizeCheck" />
 
                 </io.legado.app.ui.widget.text.TextInputLayout>
