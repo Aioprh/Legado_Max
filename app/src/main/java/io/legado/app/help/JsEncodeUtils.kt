@@ -11,6 +11,7 @@ import io.legado.app.help.crypto.AsymmetricCrypto
 import io.legado.app.help.crypto.Sign
 import io.legado.app.help.crypto.SymmetricCryptoAndroid
 import io.legado.app.utils.MD5Utils
+import io.legado.app.utils.isHex
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -30,6 +31,28 @@ interface JsEncodeUtils {
     @JavascriptInterface
     fun md5Encode16(str: String): String {
         return MD5Utils.md5Encode16(str)
+    }
+
+    //******************十六进制************************//
+
+    /**
+     * 字节数组转十六进制文本。
+     * 与 [aesEncodeToByteArray] 配合，把加密得到的任意字节写进字符串规则：
+     * `java.hexEncode(java.aesEncodeToByteArray(plain, key, transformation, iv))`
+     */
+    @JavascriptInterface
+    fun hexEncode(bytes: ByteArray?): String {
+        if (bytes == null) return ""
+        return HexUtil.encodeHexStr(bytes)
+    }
+
+    /**
+     * 十六进制文本转字节数组。
+     * 奇数长度或非法字符会抛异常，便于尽早暴露规则错误。
+     */
+    @JavascriptInterface
+    fun hexDecode(hex: String): ByteArray {
+        return HexUtil.decodeHex(hex)
     }
 
 
@@ -115,7 +138,7 @@ interface JsEncodeUtils {
 
     /**
      * AES 解码为 String
-     * @param str 传入的AES加密的数据
+     * @param str 传入的AES加密的数据，支持 ByteArray、hex 文本、Base64 文本
      * @param key AES 解密的key
      * @param transformation AES加密的方式
      * @param iv ECB模式的偏移向量
@@ -126,9 +149,20 @@ interface JsEncodeUtils {
     )
     @JavascriptInterface
     fun aesDecodeToString(
-        str: String, key: String, transformation: String, iv: String
+        str: Any, key: String, transformation: String, iv: String
     ): String? {
-        return createSymmetricCrypto(transformation, key, iv).decryptStr(str)
+        val crypto = createSymmetricCrypto(transformation, key, iv)
+        val bytes = when (str) {
+            is ByteArray -> str
+            is String -> if (str.isHex()) {
+                HexUtil.decodeHex(str)
+            } else {
+                Base64.decode(str, Base64.DEFAULT)
+            }
+
+            else -> return null
+        }
+        return String(crypto.decrypt(bytes), Charsets.UTF_8)
     }
 
     /**
@@ -221,13 +255,13 @@ interface JsEncodeUtils {
      */
     @Deprecated(
         "过于繁琐弃用,但是web需要调用",
-        ReplaceWith("createSymmetricCrypto(transformation, key, iv).decryptStr(data)")
+        ReplaceWith("createSymmetricCrypto(transformation, key, iv).encryptBase64(data)")
     )
     @JavascriptInterface
     fun aesEncodeToString(
         data: String, key: String, transformation: String, iv: String
     ): String? {
-        return createSymmetricCrypto(transformation, key, iv).decryptStr(data)
+        return createSymmetricCrypto(transformation, key, iv).encryptBase64(data)
     }
 
     /**

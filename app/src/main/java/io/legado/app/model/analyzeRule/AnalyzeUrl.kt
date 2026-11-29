@@ -138,6 +138,11 @@ class AnalyzeUrl(
     private var bodyBytes: ByteArray? = null
 
     /**
+     * 十六进制文本形式的请求体，优先级高于 body / bodyBase64
+     */
+    private var bodyHex: String? = null
+
+    /**
      * 是否把 body 字段当作 Base64 解码成原始字节
      */
     private var bodyBase64 = false
@@ -281,6 +286,9 @@ class AnalyzeUrl(
                 option.getBody()?.let {
                     body = it
                 }
+                option.getBodyHex()?.let {
+                    bodyHex = it
+                }
                 bodyBase64 = option.isBodyBase64()
                 type = option.getType()
                 charset = option.getCharset()
@@ -347,14 +355,19 @@ class AnalyzeUrl(
     }
 
     /**
-     * 解析二进制请求体。
-     * 支持两种写法：
-     * 1. url option 中 "bodyBase64": true，body 整体为 Base64 文本
-     * 2. body 以 base64: 或 @base64: 开头，其余部分为 Base64 文本
+     * 解析二进制请求体。优先级：bodyHex > bodyBase64 / base64: 前缀。
+     *
+     * 支持三种写法：
+     * 1. url option 中 "bodyHex": "a1b2..."，十六进制文本
+     * 2. url option 中 "bodyBase64": true，body 整体为 Base64 文本
+     * 3. body 以 base64: 或 @base64: 开头，其余部分为 Base64 文本
      *
      * 加密后的密文是任意字节，不能走 UTF-8 编码，否则字节会被改写。
      */
     private fun decodeBodyBytes(): ByteArray? {
+        bodyHex?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            return HexUtil.decodeHex(it)
+        }
         val raw = body?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (bodyBase64) {
             return Base64.decode(raw, Base64.DEFAULT)
@@ -537,7 +550,8 @@ class AnalyzeUrl(
         isTest: Boolean = false,
         skipRateLimit: Boolean = false
     ): StrResponse {
-        if (type != null) {
+        if (type != null && responseType == null) {
+            // 兼容既有写法：type 非空时返回 hex 字节串，供 java.hexDecode 还原
             return StrResponse(url, HexUtil.encodeHexStr(getByteArrayAwait()))
         }
         if (skipRateLimit) {
@@ -990,6 +1004,11 @@ class AnalyzeUrl(
          */
         private var bodyBase64: Any? = null,
         /**
+         * 十六进制字符串形式的请求体，优先级高于 body。
+         * 原样解码为字节发送，适合 `java.hexEncode(aesEncodeToByteArray(...))` 的产物。
+         */
+        private var bodyHex: String? = null,
+        /**
          * 响应类型：text(默认) / base64 / hex / bytes。
          * base64、hex、bytes 会保留原始字节，body 为对应编码的密文，可用 bodyJs 解密。
          */
@@ -1133,6 +1152,14 @@ class AnalyzeUrl(
 
         fun setBodyBase64(value: String?) {
             bodyBase64 = if (value.isNullOrBlank()) null else value
+        }
+
+        fun getBodyHex(): String? {
+            return bodyHex?.trim()?.takeIf { it.isNotEmpty() }
+        }
+
+        fun setBodyHex(value: String?) {
+            bodyHex = if (value.isNullOrBlank()) null else value
         }
 
         fun getResponseType(): String? {
