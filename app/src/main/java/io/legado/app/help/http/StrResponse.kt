@@ -1,5 +1,6 @@
 package io.legado.app.help.http
 
+import android.util.Base64
 import androidx.annotation.Keep
 import okhttp3.Headers
 import okhttp3.Protocol
@@ -18,6 +19,13 @@ class StrResponse {
         private set
     var body: String? = null
         private set
+
+    /**
+     * 响应原始字节。仅当请求声明了二进制响应类型时才有值，
+     * 文本响应为 null，避免无谓地复制一份内存。
+     */
+    var bytes: ByteArray? = null
+        private set
     var errorBody: ResponseBody? = null
         private set
     var callTime = 0
@@ -25,6 +33,12 @@ class StrResponse {
     constructor(rawResponse: Response, body: String?) {
         this.raw = rawResponse
         this.body = body
+    }
+
+    constructor(rawResponse: Response, body: String?, bytes: ByteArray?) {
+        this.raw = rawResponse
+        this.body = body
+        this.bytes = bytes
     }
 
     constructor(url: String, body: String?) {
@@ -64,6 +78,28 @@ class StrResponse {
 
     fun body() = body
 
+    /**
+     * 响应原始字节，文本响应返回 null
+     */
+    fun bytes(): ByteArray? = bytes
+
+    /**
+     * 响应字节的 Base64 文本，无字节时返回 null
+     */
+    fun bodyBase64(): String? = bytes?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+
+    /**
+     * 响应字节的十六进制文本，无字节时返回 null
+     */
+    fun bodyHex(): String? = bytes?.let {
+        val sb = StringBuilder(it.size * 2)
+        it.forEach { b ->
+            val v = b.toInt() and 0xFF
+            sb.append(HEX_CHARS[v ushr 4]).append(HEX_CHARS[v and 0x0F])
+        }
+        sb.toString()
+    }
+
     fun code(): Int {
         return raw.code
     }
@@ -84,6 +120,10 @@ class StrResponse {
 
     override fun toString(): String {
         return raw.toString()
+    }
+
+    private companion object {
+        val HEX_CHARS = "0123456789abcdef".toCharArray()
     }
 
 }

@@ -21,6 +21,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.BackstageWebView
 import io.legado.app.help.http.CookieManager.cookieJarHeader
 import io.legado.app.help.http.CookieStore
+import io.legado.app.help.http.RequestMethod
 import io.legado.app.help.http.SSLHelper
 import io.legado.app.help.http.StrResponse
 import io.legado.app.help.source.SourceHelp
@@ -131,11 +132,76 @@ interface JsExtensions : JsEncodeUtils {
     }
 
     /**
+     * 发送二进制请求体，返回 Base64 响应文本。
+     * 用于官方接口只接受 AES/RSA 密文二进制的场景，框架直接发原始字节，
+     * 不经过字符串 UTF-8 编码，因此不会破坏密文。
+     *
+     * ```js
+     * var body = java.bytesToBase64(java.createSymmetricCrypto("AES/CBC/PKCS5Padding", key, iv).encrypt(json))
+     * var cipher = java.postBytes("https://api.example.com/search", body, JSON.stringify({"Content-Type":"application/octet-stream"}))
+     * result = java.createSymmetricCrypto("AES/CBC/PKCS5Padding", key, iv).decryptStr(cipher)
+     * ```
+     *
+     * @param url 请求地址，支持 url option
+     * @param bodyBase64 请求体 Base64 文本，空表示无请求体
+     * @param headers 请求头 JSON 文本，可空
+     * @return Base64 响应文本，失败返回错误信息
+     */
+    @JavascriptInterface
+    fun postBytes(url: String, bodyBase64: String?, headers: String?): String? {
+        return requestBytes("POST", url, bodyBase64, headers, "base64")
+    }
+
+    /**
+     * 通用二进制请求。
+     *
+     * @param method 请求方法，GET / POST
+     * @param url 请求地址，支持 url option
+     * @param bodyBase64 请求体 Base64 文本，空表示无请求体
+     * @param headers 请求头 JSON 文本，可空
+     * @param responseType 响应编码：base64（默认）/ hex / bytes
+     * @return 对应编码的响应体，失败返回错误信息
+     */
+    @JavascriptInterface
+    fun requestBytes(
+        method: String,
+        url: String,
+        bodyBase64: String?,
+        headers: String?,
+        responseType: String?
+    ): String? {
+        val headerMap = headers
+            ?.takeIf { it.isNotBlank() }
+            ?.let { GSON.fromJsonObject<Map<String, String>>(it).getOrNull() }
+        val bodyBytes = bodyBase64
+            ?.takeIf { it.isNotBlank() }
+            ?.let { base64DecodeToByteArray(it) }
+        val analyzeUrl = AnalyzeUrl(
+            url,
+            source = getSource(),
+            coroutineContext = context,
+            headerMapF = headerMap,
+            bodyBytesF = bodyBytes,
+            methodF = if (method.equals("POST", true)) RequestMethod.POST else null,
+            responseTypeF = responseType ?: "base64"
+        )
+        return kotlin.runCatching {
+            analyzeUrl.getStrResponse().body
+        }.onFailure {
+            rhinoContextOrNull?.ensureActive()
+            AppLog.put("requestBytes(${url}) error\n${it.localizedMessage}", it)
+        }.getOrElse {
+            it.stackTraceStr
+        }
+    }
+
+    /**
      * 并发访问网络
      */
     fun ajaxAll(urlList: Array<String>): Array<StrResponse> {
         return ajaxAll(urlList, false)
     }
+
     fun ajaxAll(urlList: Array<String>, skipRateLimit: Boolean): Array<StrResponse> {
         return runBlocking(context) {
             urlList.asFlow().mapAsync(AppConfig.threadCount) { url ->
@@ -584,6 +650,23 @@ interface JsExtensions : JsEncodeUtils {
 
     fun bytesToStr(bytes: ByteArray, charset: String): String {
         return String(bytes, charset(charset))
+    }
+
+    /**
+     * ByteArray 转 Base64 文本。
+     * 加密结果是任意字节，必须先转 Base64 才能安全写进字符串规则的 body 字段。
+     */
+    @JavascriptInterface
+    fun bytesToBase64(bytes: ByteArray): String {
+        return EncoderUtils.base64Encode(bytes)
+    }
+
+    /**
+     * ByteArray 转十六进制文本
+     */
+    @JavascriptInterface
+    fun bytesToHex(bytes: ByteArray): String {
+        return HexUtil.encodeHexStr(bytes)
     }
 
     /**

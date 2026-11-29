@@ -94,7 +94,20 @@ class AnalyzeUrl(
     private var coroutineContext: CoroutineContext = EmptyCoroutineContext,
     headerMapF: Map<String, String>? = null,
     hasLoginHeader: Boolean = true,
-    private val infoMap: MutableMap<String, String>? = null
+    private val infoMap: MutableMap<String, String>? = null,
+    /**
+     * 直接以原始字节作为请求体，优先级高于 body 字段。
+     * 用于 AES/RSA 等加密后的二进制密文直传，避免字符串编码破坏字节。
+     */
+    private val bodyBytesF: ByteArray? = null,
+    /**
+     * 强制指定请求方法，优先级高于 url option 中的 method。
+     */
+    private val methodF: RequestMethod? = null,
+    /**
+     * 强制指定响应类型，优先级高于 url option 中的 responseType。
+     */
+    private val responseTypeF: String? = null
 ) : JsExtensions {
     constructor(mUrl: String) : this(mUrl, null)
 
@@ -118,6 +131,22 @@ class AnalyzeUrl(
     private var webJs: String? = null
     private var bodyJs: String? = null
     private var dnsIp: String? = null
+
+    /**
+     * 二进制请求体。非空时优先于 [body] / [encodedForm] 发送。
+     */
+    private var bodyBytes: ByteArray? = null
+
+    /**
+     * 是否把 body 字段当作 Base64 解码成原始字节
+     */
+    private var bodyBase64 = false
+
+    /**
+     * 响应类型：text(默认) / base64 / hex。
+     * base64、hex 会保留原始字节并以对应编码写入 body，供 bodyJs 解密。
+     */
+    private var responseType: String? = null
     private val enabledCookieJar = source?.enabledCookieJar == true
     private val domain: String
     private var webViewDelayTime: Long = 0
@@ -252,6 +281,7 @@ class AnalyzeUrl(
                 option.getBody()?.let {
                     body = it
                 }
+                bodyBase64 = option.isBodyBase64()
                 type = option.getType()
                 charset = option.getCharset()
                 retry = option.getRetry()
@@ -259,6 +289,9 @@ class AnalyzeUrl(
                 webJs = option.getWebJs()
                 bodyJs = option.getBodyJs()
                 dnsIp = option.getDnsIp()
+                option.getResponseType()?.let {
+                    responseType = it
+                }
                 option.getJs()?.let { jsStr ->
                     evalJS(jsStr, url)?.toString()?.let {
                         url = it
@@ -268,10 +301,23 @@ class AnalyzeUrl(
                 webViewDelayTime = max(0, option.getWebViewDelayTime() ?: 0)
             }
         }
+        methodF?.let { method = it }
+        responseTypeF?.let { responseType = it }
+        // 二进制请求体：支持 bodyBase64 开关，或 body 直接写 base64: 前缀
+        if (bodyBytes == null) {
+            bodyBytes = decodeBodyBytes()
+        }
+        bodyBytesF?.let { bodyBytes = it }
+        if (bodyBytes != null && contentTypeHeader().isNullOrEmpty()) {
+            // 未显式声明时按二进制流发送，避免被当成表单或 JSON
+            headerMap["Content-Type"] = "application/octet-stream"
+        }
         urlNoQuery = url
         when (method) {
             RequestMethod.POST -> body?.let {
-                if (!it.isJson() && !it.isXml() && headerMap["Content-Type"].isNullOrEmpty()) {
+                if (bodyBytes == null && !it.isJson() && !it.isXml()
+                    && contentTypeHeader().isNullOrEmpty()
+                ) {
                     analyzeFields(it)
                 }
             }
@@ -298,6 +344,75 @@ class AnalyzeUrl(
 
     private fun analyzeQuery(query: String) {
         encodedQuery = encodeParams(query, charset, true)
+    }
+
+    /**
+     * 解析二进制请求体。
+     * 支持两种写法：
+     * 1. url option 中 "bodyBase64": true，body 整体为 Base64 文本
+     * 2. body 以 base64: 或 @base64: 开头，其余部分为 Base64 文本
+     *
+     * 加密后的密文是任意字节，不能走 UTF-8 编码，否则字节会被改写。
+     */
+    private fun decodeBodyBytes(): ByteArray? {
+        val raw = body?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (bodyBase64) {
+            return Base64.decode(raw, Base64.DEFAULT)
+        }
+        val prefix = when {
+            raw.startsWith("@base64:", true) -> "@base64:"
+            raw.startsWith("base64:", true) -> "base64:"
+            else -> return null
+        }
+        val encoded = raw.substring(prefix.length).trim()
+        if (encoded.isEmpty()) return null
+        return Base64.decode(encoded, Base64.DEFAULT)
+    }
+
+    /**
+     * 是否要求保留原始响应字节
+     */
+    private fun isBinaryResponse(): Boolean {
+        return when (responseType?.lowercase()) {
+            "base64", "hex", "bytes", "binary" -> true
+            else -> false
+        }
+    }
+
+    /**
+     * 不区分大小写读取 Content-Type。
+     * HTTP 头大小写不敏感，直接按 "Content-Type" 取会漏掉作者写成小写的情况，
+     * 导致重复添加头或误判为表单。
+     */
+    private fun contentTypeHeader(): String? {
+        return headerMap.entries
+            .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value
+    }
+
+    /**
+     * 统一构建 POST 请求体。
+     * 二进制请求体优先，其次表单，再其次按 Content-Type 发送原始字符串，最后按 JSON。
+     */
+    private fun Request.Builder.postAnalyzedBody() {
+        url(urlNoQuery)
+        bodyBytes?.let { bytes ->
+            val mediaType = contentTypeHeader()
+                ?.takeIf { it.isNotBlank() }
+                ?.toMediaType()
+                ?: "application/octet-stream".toMediaType()
+            post(bytes.toRequestBody(mediaType))
+            return
+        }
+        val contentType = contentTypeHeader()
+        val bodyStr = body
+        if (!encodedForm.isNullOrEmpty() || bodyStr.isNullOrBlank()) {
+            postForm(encodedForm ?: "")
+        } else if (!contentType.isNullOrBlank()) {
+            post(bodyStr.toRequestBody(contentType.toMediaType()))
+        } else {
+            postJson(bodyStr)
+        }
     }
 
     private fun encodeParams(params: String, charset: String?, isQuery: Boolean): String {
@@ -436,7 +551,31 @@ class AnalyzeUrl(
     fun isSimpleGetRequest(): Boolean {
         return method == RequestMethod.GET &&
             encodedForm.isNullOrEmpty() &&
-            body.isNullOrEmpty()
+            body.isNullOrEmpty() &&
+            bodyBytes == null
+    }
+
+    /**
+     * 响应后处理：补全 XML 声明、执行 bodyJs 二次处理。
+     * 二进制响应不做 XML 补全，但仍允许 bodyJs 解密，bodyJs 的 result 即编码后的密文。
+     */
+    private fun postProcessStrResponse(strResponse: StrResponse): StrResponse {
+        if (!isBinaryResponse()) {
+            val isXml = strResponse.raw.body.contentType()?.toString()
+                ?.matches(AppPattern.xmlContentTypeRegex) == true
+            if (isXml && strResponse.body?.trim()?.startsWith("<?xml", true) == false) {
+                return StrResponse(
+                    strResponse.raw,
+                    "<?xml version=\"1.0\"?>" + strResponse.body,
+                    strResponse.bytes
+                )
+            }
+        }
+        bodyJs?.let { js ->
+            val newBody = evalJS(js, strResponse.body).toString()
+            return StrResponse(strResponse.raw, newBody, strResponse.bytes)
+        }
+        return strResponse
     }
 
     private suspend fun executeStrRequest(
@@ -465,12 +604,7 @@ class AnalyzeUrl(
                     RequestMethod.POST -> {
                         val res = getClient().newCallStrResponse(retry) {
                             addHeaders(headerMap)
-                            url(urlNoQuery)
-                            if (!encodedForm.isNullOrEmpty() || body.isNullOrBlank()) {
-                                postForm(encodedForm ?: "")
-                            } else {
-                                postJson(body)
-                            }
+                            postAnalyzedBody()
                         }
                         BackstageWebView(
                             url = res.url,
@@ -493,39 +627,41 @@ class AnalyzeUrl(
                     ).getStrResponse()
                 }
             } else {
-                strResponse = getClient().newCallStrResponse(retry) {
-                    addHeaders(headerMap)
-                    when (method) {
-                        RequestMethod.POST -> {
-                            url(urlNoQuery)
-                            val contentType = headerMap["Content-Type"]
-                            val body = body
-                            if (!encodedForm.isNullOrEmpty() || body.isNullOrBlank()) {
-                                postForm(encodedForm ?: "")
-                            } else if (!contentType.isNullOrBlank()) {
-                                val requestBody = body.toRequestBody(contentType.toMediaType())
-                                post(requestBody)
-                            } else {
-                                postJson(body)
+                strResponse = if (isBinaryResponse()) {
+                    // 二进制响应：先拿原始字节，再按声明编码成文本，保留 bytes 供 bodyJs 使用
+                    val raw = getClient().newCallResponse(retry) {
+                        addHeaders(headerMap)
+                        when (method) {
+                            RequestMethod.POST -> postAnalyzedBody()
+                            RequestMethod.HEAD -> {
+                                get(urlNoQuery, encodedQuery)
+                                head()
                             }
-                        }
 
-                        RequestMethod.HEAD -> {
-                            get(urlNoQuery, encodedQuery)
-                            head()
+                            else -> get(urlNoQuery, encodedQuery)
                         }
-
-                        else -> get(urlNoQuery, encodedQuery)
                     }
-                }.let {
-                    val isXml = it.raw.body.contentType()?.toString()
-                        ?.matches(AppPattern.xmlContentTypeRegex) == true
-                    if (isXml && it.body?.trim()?.startsWith("<?xml", true) == false) {
-                        StrResponse(it.raw, "<?xml version=\"1.0\"?>" + it.body)
-                    } else if (bodyJs != null) {
-                        val body = evalJS(bodyJs!!, it.body).toString()
-                        StrResponse(it.raw, body)
-                    } else it
+                    val bytes = raw.body.bytes()
+                    val bodyText = when (responseType?.lowercase()) {
+                        "hex" -> HexUtil.encodeHexStr(bytes)
+                        // ISO-8859-1 与字节一一对应，JS 端可无损还原
+                        "bytes", "binary" -> String(bytes, Charsets.ISO_8859_1)
+                        else -> Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    }
+                    postProcessStrResponse(StrResponse(raw, bodyText, bytes))
+                } else {
+                    getClient().newCallStrResponse(retry) {
+                        addHeaders(headerMap)
+                        when (method) {
+                            RequestMethod.POST -> postAnalyzedBody()
+                            RequestMethod.HEAD -> {
+                                get(urlNoQuery, encodedQuery)
+                                head()
+                            }
+
+                            else -> get(urlNoQuery, encodedQuery)
+                        }
+                    }.let { postProcessStrResponse(it) }
                 }
             }
             val connectionTime = System.currentTimeMillis() - startTime
@@ -592,20 +728,7 @@ class AnalyzeUrl(
             val response = getClient().newCallResponse(retry) {
                 addHeaders(headerMap)
                 when (method) {
-                    RequestMethod.POST -> {
-                        url(urlNoQuery)
-                        val contentType = headerMap["Content-Type"]
-                        val body = body
-                        if (!encodedForm.isNullOrEmpty() || body.isNullOrBlank()) {
-                            postForm(encodedForm ?: "")
-                        } else if (!contentType.isNullOrBlank()) {
-                            val requestBody = body.toRequestBody(contentType.toMediaType())
-                            post(requestBody)
-                        } else {
-                            postJson(body)
-                        }
-                    }
-
+                    RequestMethod.POST -> postAnalyzedBody()
                     else -> get(urlNoQuery, encodedQuery)
                 }
             }
@@ -861,6 +984,16 @@ class AnalyzeUrl(
          * webview等待页面加载完毕的延迟时间（毫秒）
          */
         private var webViewDelayTime: Long? = null,
+        /**
+         * body 是否为 Base64 编码的原始字节。
+         * 用于 AES/RSA 加密后的二进制密文直传，避免字符串编码改写字节。
+         */
+        private var bodyBase64: Any? = null,
+        /**
+         * 响应类型：text(默认) / base64 / hex / bytes。
+         * base64、hex、bytes 会保留原始字节，body 为对应编码的密文，可用 bodyJs 解密。
+         */
+        private var responseType: String? = null,
     ) {
         fun setMethod(value: String?) {
             method = if (value.isNullOrBlank()) null else value
@@ -989,6 +1122,25 @@ class AnalyzeUrl(
 
         fun getWebViewDelayTime(): Long? {
             return webViewDelayTime
+        }
+
+        fun isBodyBase64(): Boolean {
+            return when (val value = bodyBase64) {
+                null, "", false, "false", 0 -> false
+                else -> true
+            }
+        }
+
+        fun setBodyBase64(value: String?) {
+            bodyBase64 = if (value.isNullOrBlank()) null else value
+        }
+
+        fun getResponseType(): String? {
+            return responseType?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        }
+
+        fun setResponseType(value: String?) {
+            responseType = if (value.isNullOrBlank()) null else value
         }
     }
 
