@@ -1023,7 +1023,7 @@ class TextChapterLayout(
             val markerIndex = parsed.indexOf(marker, searchFrom)
             if (markerIndex >= 0) {
                 parsed.setSpan(
-                    VideoPlaceholderSpan(visibleWidth - paddingRight, block.heightDp.dpToPx(), block),
+                    VideoPlaceholderSpan((visibleWidth - paddingRight).toFloat(), block.heightDp.dpToPx(), block),
                     markerIndex,
                     markerIndex + 1,
                     SpannableStringBuilder.SPAN_EXCLUSIVE_EXCLUSIVE
