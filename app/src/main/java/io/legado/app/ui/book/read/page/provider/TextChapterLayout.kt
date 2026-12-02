@@ -960,10 +960,10 @@ class TextChapterLayout(
                 .find(inner)?.let { it.groupValues[1].ifBlank { it.groupValues[2].ifBlank { it.groupValues[3] } } }
             val rawUrl = attrs["src"]?.takeIf { it.isNotBlank() } ?: innerSource.orEmpty()
             val url = rawUrl.replace("&amp;", "&", ignoreCase = true)
-                .replace("&quot;", "\\\"", ignoreCase = true)
+                .replace("&quot;", "\"", ignoreCase = true)
                 .replace("&#39;", "'", ignoreCase = true)
             if (url.isBlank() || markerCode > 0xF8FF) {
-                "\\n"
+                "\n"
             } else {
                 val marker = markerCode++.toChar()
                 val height = attrs["height"]?.filter { it.isDigit() }?.toIntOrNull()?.coerceIn(120, 420) ?: 190
@@ -973,7 +973,7 @@ class TextChapterLayout(
                     poster = attrs["poster"],
                     heightDp = height
                 )
-                "\\n$marker\\n"
+                "\n$marker\n"
             }
         }
     }
@@ -2290,7 +2290,7 @@ class TextChapterLayout(
      */
     private fun unescapeJsonOption(raw: String): String {
         return raw
-            .replace("&quot;", "\"", ignoreCase = true)
+                .replace("&quot;", "\"", ignoreCase = true)
             .replace("&#34;", "\"")
             .replace("&#x22;", "\"", ignoreCase = true)
             .replace("&apos;", "'", ignoreCase = true)
