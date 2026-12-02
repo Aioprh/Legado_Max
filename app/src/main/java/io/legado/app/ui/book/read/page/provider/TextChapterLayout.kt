@@ -1106,7 +1106,7 @@ class TextChapterLayout(
                     columns.add(
                         VideoColumn(
                             start = absStartX + charX,
-                            end = (absStartX + charX + span.blockWidth).coerceAtMost(absStartX + width - paddingRight),
+                            end = (absStartX + charX + span.blockWidth).coerceAtMost((absStartX + width - paddingRight).toFloat()),
                             url = span.url,
                             title = span.title,
                             poster = span.poster
