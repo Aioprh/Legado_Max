@@ -25,9 +25,12 @@ import io.legado.app.ui.book.read.page.entities.column.ImageColumn
 import io.legado.app.ui.book.read.page.entities.column.ReviewColumn
 import io.legado.app.ui.book.read.page.entities.column.TextBaseColumn
 import io.legado.app.ui.book.read.page.entities.column.TextColumn
+import io.legado.app.ui.book.read.page.entities.column.VideoColumn
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.book.read.page.provider.TextPageFactory
 import io.legado.app.ui.widget.dialog.PhotoDialog
+import io.legado.app.ui.video.VideoPlayerActivity
+import io.legado.app.constant.SourceType
 import io.legado.app.utils.activity
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.getCompatColor
@@ -359,6 +362,22 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
                     column.linkUrl?.let {
                         activity?.startActivity<OpenUrlConfirmActivity> {
                             putExtra("uri", it)
+                        }
+                        handled = true
+                    }
+                }
+                is VideoColumn -> {
+                    val book = ReadBook.book
+                    val source = ReadBook.bookSource
+                    if (book == null || source == null) {
+                        context.toastOnUi("当前书籍没有可用书源，无法播放正文视频")
+                    } else {
+                        activity?.startActivity<VideoPlayerActivity> {
+                            putExtra("videoUrl", column.url)
+                            putExtra("videoTitle", column.title)
+                            putExtra("sourceKey", source.bookSourceUrl)
+                            putExtra("sourceType", SourceType.book)
+                            putExtra("bookUrl", book.bookUrl)
                         }
                         handled = true
                     }

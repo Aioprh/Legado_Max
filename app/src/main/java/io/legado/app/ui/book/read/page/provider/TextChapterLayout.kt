@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.read.page.provider
 
 import android.graphics.Paint
+import android.graphics.Canvas
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -30,6 +31,7 @@ import io.legado.app.ui.book.read.page.entities.TextChapter
 import io.legado.app.ui.book.read.page.entities.TextLine
 import io.legado.app.ui.book.read.page.entities.TextPage
 import io.legado.app.ui.book.read.page.entities.column.ImageColumn
+import io.legado.app.ui.book.read.page.entities.column.VideoColumn
 import io.legado.app.ui.book.read.page.entities.column.TextColumn
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.fastSum
@@ -936,6 +938,68 @@ class TextChapterLayout(
         durY += textHeight * paragraphSpacing / 10f
     }
 
+    private data class VideoBlock(
+        val url: String,
+        val title: String,
+        val poster: String?,
+        val heightDp: Int
+    )
+
+    /** HTML5 video 标签提取：支持 video[src] 和内部 source[src]。 */
+    private fun replaceVideoBlocks(html: String, blocks: MutableMap<Char, VideoBlock>): String {
+        val videoRegex = Regex("""<video\b([^>]*)>(.*?)</video\s*>|<video\b([^>]*)/?>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val attrRegex = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOption.IGNORE_CASE)
+        var markerCode = 0xE000
+        return videoRegex.replace(html) { match ->
+            val attrsText = match.groups[1]?.value ?: match.groups[3]?.value.orEmpty()
+            val inner = match.groups[2]?.value.orEmpty()
+            val attrs = attrRegex.findAll(attrsText).associate {
+                it.groupValues[1].lowercase() to (it.groupValues[2].ifBlank { it.groupValues[3].ifBlank { it.groupValues[4] } })
+            }
+            val innerSource = Regex("""<source\b[^>]*src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOption.IGNORE_CASE)
+                .find(inner)?.let { it.groupValues[1].ifBlank { it.groupValues[2].ifBlank { it.groupValues[3] } } }
+            val rawUrl = attrs["src"]?.takeIf { it.isNotBlank() } ?: innerSource.orEmpty()
+            val url = rawUrl.replace("&amp;", "&", ignoreCase = true)
+                .replace("&quot;", "\"", ignoreCase = true)
+                .replace("&#39;", "'", ignoreCase = true)
+            if (url.isBlank() || markerCode > 0xF8FF) {
+                "\n"
+            } else {
+                val marker = markerCode++.toChar()
+                val height = attrs["height"]?.filter { it.isDigit() }?.toIntOrNull()?.coerceIn(120, 420) ?: 190
+                blocks[marker] = VideoBlock(
+                    url = url,
+                    title = attrs["title"]?.takeIf { it.isNotBlank() } ?: "正文视频",
+                    poster = attrs["poster"],
+                    heightDp = height
+                )
+                "\n$marker\n"
+            }
+        }
+    }
+
+    private class VideoPlaceholderSpan(
+        val blockWidth: Float,
+        private val blockHeight: Int,
+        val url: String,
+        val title: String,
+        val poster: String?
+    ) : ReplacementSpan() {
+        constructor(width: Float, height: Int, block: VideoBlock) : this(width, height, block.url, block.title, block.poster)
+
+        override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+            fm?.let {
+                it.ascent = -blockHeight
+                it.descent = 0
+                it.top = it.ascent
+                it.bottom = it.descent
+            }
+            return blockWidth.toInt().coerceAtLeast(1)
+        }
+
+        override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) = Unit
+    }
+
     /**
      * 排版html样式
      */
@@ -945,14 +1009,29 @@ class TextChapterLayout(
         htmlContent: String,
     ) {
         val textViewTagHandler = TextViewTagHandler()
-        val spanned = applyHighlightRules(
-            SpannableStringBuilder(
-                htmlContent.parseAsHtml(
-                    HtmlCompat.FROM_HTML_MODE_COMPACT,
-                    tagHandler = textViewTagHandler
-                )
+        // 将 HTML5 video 块替换成带尺寸的占位 span，保证 StaticLayout 为视频预留整块高度。
+        val videoBlocks = mutableMapOf<Char, VideoBlock>()
+        val preparedHtml = replaceVideoBlocks(htmlContent, videoBlocks)
+        val parsed = SpannableStringBuilder(
+            preparedHtml.parseAsHtml(
+                HtmlCompat.FROM_HTML_MODE_COMPACT,
+                tagHandler = textViewTagHandler
             )
         )
+        var searchFrom = 0
+        videoBlocks.forEach { (marker, block) ->
+            val markerIndex = parsed.indexOf(marker, searchFrom)
+            if (markerIndex >= 0) {
+                parsed.setSpan(
+                    VideoPlaceholderSpan((visibleWidth - paddingRight).toFloat(), block.heightDp.dpToPx(), block),
+                    markerIndex,
+                    markerIndex + 1,
+                    SpannableStringBuilder.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                searchFrom = markerIndex + 1
+            }
+        }
+        val spanned = applyHighlightRules(parsed)
         val width = visibleWidth
         val textPaint = contentPaint
         val textColor = ReadBookConfig.textColor
@@ -1023,6 +1102,18 @@ class TextChapterLayout(
                     charX + charWidth
                 }
                 var needAddText = true
+                spanned.getSpans(charIndex, charIndex + 1, VideoPlaceholderSpan::class.java).firstOrNull()?.let { span ->
+                    columns.add(
+                        VideoColumn(
+                            start = absStartX + charX,
+                            end = (absStartX + charX + span.blockWidth).coerceAtMost((absStartX + width - paddingRight).toFloat()),
+                            url = span.url,
+                            title = span.title,
+                            poster = span.poster
+                        )
+                    )
+                    needAddText = false
+                }
                 spanned.getSpans(charIndex, charIndex + 1, ImageSpan::class.java).firstOrNull()?.let { span -> //处理图片
                     val source = span.source ?: return@let
                     val urlMatcher = paramPattern.matcher(source)
@@ -2199,7 +2290,7 @@ class TextChapterLayout(
      */
     private fun unescapeJsonOption(raw: String): String {
         return raw
-            .replace("&quot;", "\"", ignoreCase = true)
+                .replace("&quot;", "\"", ignoreCase = true)
             .replace("&#34;", "\"")
             .replace("&#x22;", "\"", ignoreCase = true)
             .replace("&apos;", "'", ignoreCase = true)
