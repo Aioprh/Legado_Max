@@ -947,7 +947,7 @@ class TextChapterLayout(
 
     /** HTML5 video 标签提取：支持 video[src] 和内部 source[src]。 */
     private fun replaceVideoBlocks(html: String, blocks: MutableMap<Char, VideoBlock>): String {
-        val videoRegex = Regex("<video\b([^>]*)>(.*?)</video\s*>|<video\b([^>]*)/?>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val videoRegex = Regex("""<video\b([^>]*)>(.*?)</video\s*>|<video\b([^>]*)/?>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
         val attrRegex = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOption.IGNORE_CASE)
         var markerCode = 0xE000
         return videoRegex.replace(html) { match ->
@@ -2253,7 +2253,7 @@ class TextChapterLayout(
      * 因此第一个 "，<已知键>": 即脚本值的结束位置。
      */
     private fun extractLongOptionValue(optionStr: String, key: String): String? {
-        val startRegex = Regex("\"$key\"\s*:\s*\"")
+        val startRegex = Regex("\"$key\"\\s*:\\s*\"")
         val start = startRegex.find(optionStr) ?: return null
         val rest = optionStr.substring(start.range.last + 1)
         val boundary = bubbleOptionKeys
