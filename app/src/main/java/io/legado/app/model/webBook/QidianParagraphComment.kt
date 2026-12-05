@@ -1,6 +1,7 @@
 package io.legado.app.model.webBook
 
 import android.util.Base64
+import android.util.LruCache
 import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
@@ -36,6 +37,9 @@ object QidianParagraphComment {
     private val client = OkHttpClient.Builder().build()
     private val catalogCache = HashMap<String, Map<String, String>>()
     private val summaryCache = HashMap<String, Map<Int, Int>>()
+
+    /** 反查结果缓存：key = paragraphId|正文|时间，避免同一评论反复展开时重复翻页 */
+    private val reviewIdCache = LruCache<String, String>(64)
 
     fun isBinding(value: String?): Boolean = value?.startsWith(BINDING_PREFIX) == true
 
@@ -515,8 +519,11 @@ object QidianParagraphComment {
         //    仅当调用方没带 reviewId 时才退回「内容+秒级时间」反查。
         //    反查最多只翻 12 页（240 条），而单段段评常见 700+ 条，
         //    较早的评论必然匹配不到，表现为「展开 N 条回复」后一片空白。
+        val cacheKey = paragraphId.toString() + "|" + content.trim() + "|" + createTime
         val reviewId = rootReviewId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: reviewIdCache.get(cacheKey)
             ?: findReviewIdByContent(bookId, chapterId, paragraphId, content, createTime)
+                ?.also { reviewIdCache.put(cacheKey, it) }
             ?: return null
         // 2) 签名回复接口（对 VIP 章同样可用，已实测 Result=0）
         val params = "bookId=" + urlEncode(bookId) +
@@ -589,7 +596,9 @@ object QidianParagraphComment {
                 val sameText = targetText.isNotEmpty() && (
                     text == targetText ||
                         (sameTime && text.take(12) == targetText.take(12)) ||
-                        (sameTime && targetText.length >= 8 && text.contains(targetText.take(20)))
+                        (sameTime && targetText.length >= 8 && text.contains(targetText.take(20))) ||
+                        // 两个接口对表情码/占位符的处理不完全一致：同一秒内允许双向包含
+                        (sameTime && targetText.length >= 8 && targetText.contains(text.take(20)))
                     )
                 if (sameText) {
                     return firstString(item, "reviewId")
