@@ -24,6 +24,7 @@ import io.legado.app.constant.AppConst
 import io.legado.app.databinding.ItemParagraphCommentBinding
 import io.legado.app.databinding.ItemParagraphReplyBinding
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.ui.widget.image.CommentImageView
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
@@ -128,7 +129,7 @@ class ParagraphCommentAdapter(context: Context) :
             bindAudio(binding.tvAudio, item)
 
             if (item.agree > 0) {
-                tvAgree.text = "♡\n${item.agree}"
+                tvAgree.text = "♡ ${item.agree}"
                 tvAgree.visible()
             } else {
                 tvAgree.gone()
@@ -375,6 +376,7 @@ class ParagraphCommentAdapter(context: Context) :
             item.audioPlaying -> context.getString(R.string.paragraph_comment_playing)
             else -> context.getString(R.string.paragraph_comment_voice)
         }
+        applyAudioIcon(tvAudio)
         tvAudio.setOnClickListener { audioListener?.onToggleAudio(item) }
     }
 
@@ -384,8 +386,19 @@ class ParagraphCommentAdapter(context: Context) :
             tvAudio.gone()
         } else {
             tvAudio.text = context.getString(R.string.paragraph_comment_voice)
+            applyAudioIcon(tvAudio)
             tvAudio.visible()
         }
+    }
+
+    /** 语音胶囊左侧的小播放三角：固定 11dp，避免矢量图按 24dp 撑高控件 */
+    private fun applyAudioIcon(tv: TextView) {
+        val size = 11.dpToPx()
+        val icon = ContextCompat.getDrawable(tv.context, R.drawable.ic_play_24dp)?.mutate() ?: return
+        icon.setBounds(0, 0, size, size)
+        icon.setTint(ThemeStore.accentColor(tv.context))
+        tv.setCompoundDrawables(icon, null, null, null)
+        tv.compoundDrawablePadding = 5.dpToPx()
     }
 
     companion object {

@@ -146,6 +146,28 @@
         <item name="android:windowExitAnimation">@anim/popup_exit</item>
     </style>
 
+    <!-- 段评弹窗筛选胶囊：选中态背景与文字色由 ParagraphCommentDialog 动态绘制 -->
+    <style name="ParagraphCommentFilterChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">13dp</item>
+        <item name="android:paddingEnd">13dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/secondaryText</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- 段评弹窗排序项：选中态为强调色加粗 -->
+    <style name="ParagraphCommentSortTab">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/secondaryText</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
     <style name="ApplicationThemeEditRow" parent="android:Widget.TextView">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">64dp</item>

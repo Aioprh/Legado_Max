@@ -3,134 +3,156 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:paddingVertical="6dp">
-
-    <ImageView
-        android:id="@+id/iv_avatar"
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:layout_marginTop="2dp"
-        android:contentDescription="@null"
-        tools:ignore="ContentDescription" />
+    android:orientation="vertical"
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="top"
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_nickname"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="?android:attr/textColorPrimary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:text="书友20190412162233294" />
-
-        <TextView
-            android:id="@+id/tv_reply_to"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/tv_text_summary"
-            android:textSize="11sp"
-            android:visibility="gone"
-            tools:text="回复 @书友20210117222128135"
-            tools:visibility="visible" />
-
-        <TextView
-            android:id="@+id/tv_content"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:lineSpacingExtra="2dp"
-            android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
-            tools:text="复制 粘贴" />
-
-        <!-- 回复图片（动态填充，最多 3 张，单行三张） -->
-        <LinearLayout
-            android:id="@+id/ll_images"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <io.legado.app.ui.widget.image.CommentImageView
-                android:id="@+id/iv_img_1"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:contentDescription="@null"
-                tools:ignore="ContentDescription" />
-
-            <io.legado.app.ui.widget.image.CommentImageView
-                android:id="@+id/iv_img_2"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:contentDescription="@null"
-                tools:ignore="ContentDescription" />
-
-            <io.legado.app.ui.widget.image.CommentImageView
-                android:id="@+id/iv_img_3"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
-                android:contentDescription="@null"
-                tools:ignore="ContentDescription" />
-        </LinearLayout>
-
-        <!-- 语音回复标记 -->
-        <TextView
-            android:id="@+id/tv_audio"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_tag"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="2dp"
-            android:textColor="@color/tv_text_summary"
-            android:textSize="11sp"
-            android:visibility="gone"
-            tools:text="🔊 语音评论"
-            tools:visibility="visible" />
+        <ImageView
+            android:id="@+id/iv_avatar"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginTop="1dp"
+            android:contentDescription="@null"
+            tools:ignore="ContentDescription" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal">
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_nickname"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxWidth="150dp"
+                    android:maxLines="1"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    tools:text="游浮_UFO" />
+
+                <TextView
+                    android:id="@+id/tv_reply_to"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/secondaryText"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:text="回复 剑盖弈仙"
+                    tools:visibility="visible" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/tv_time"
-                android:layout_width="wrap_content"
+                android:id="@+id/tv_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/secondaryText"
-                android:textSize="11sp"
-                tools:text="2026/08/01 10:00" />
+                android:layout_marginTop="3dp"
+                android:lineSpacingExtra="3dp"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="13.5sp"
+                tools:text="这属于是卖油翁了，技能升到顶级了，有没有用你别问" />
 
+            <!-- 回复图片（动态填充，最多 3 张，单行三张） -->
+            <LinearLayout
+                android:id="@+id/ll_images"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <io.legado.app.ui.widget.image.CommentImageView
+                    android:id="@+id/iv_img_1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:contentDescription="@null"
+                    tools:ignore="ContentDescription" />
+
+                <io.legado.app.ui.widget.image.CommentImageView
+                    android:id="@+id/iv_img_2"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:contentDescription="@null"
+                    tools:ignore="ContentDescription" />
+
+                <io.legado.app.ui.widget.image.CommentImageView
+                    android:id="@+id/iv_img_3"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:contentDescription="@null"
+                    tools:ignore="ContentDescription" />
+            </LinearLayout>
+
+            <!-- 语音回复标记 -->
             <TextView
-                android:id="@+id/tv_agree"
+                android:id="@+id/tv_audio"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:textColor="@color/secondaryText"
+                android:layout_marginTop="5dp"
+                android:background="@drawable/bg_comment_audio_pill"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:paddingStart="9dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="3dp"
+                android:textColor="?attr/colorAccent"
                 android:textSize="11sp"
                 android:visibility="gone"
-                tools:text="赞 34"
+                tools:text="语音评论"
                 tools:visibility="visible" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/secondaryText"
+                    android:textSize="11sp"
+                    tools:text="2026/08/01 17:07" />
+
+                <TextView
+                    android:id="@+id/tv_agree"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:textColor="@color/secondaryText"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:text="赞 5"
+                    tools:visibility="visible" />
+            </LinearLayout>
         </LinearLayout>
-
     </LinearLayout>
-
 </LinearLayout>

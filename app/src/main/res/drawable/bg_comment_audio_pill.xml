@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 语音评论胶囊按钮：圆角全包，浅底 + 细边框 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="99dp" />
+    <solid android:color="@color/background_card_surface" />
+    <stroke
+        android:width="0.5dp"
+        android:color="@color/btn_bg_press" />
+</shape>

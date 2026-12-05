@@ -4,40 +4,223 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:clipToPadding="false">
+    android:clipToPadding="false"
+    android:orientation="vertical">
 
-    <View android:layout_width="34dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:layout_marginTop="8dp" android:layout_marginBottom="4dp" android:background="@drawable/bg_tag" />
+    <!-- 抓手 -->
+    <View
+        android:layout_width="32dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_sheet_handle" />
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="24dp" android:paddingEnd="20dp">
-        <TextView android:id="@+id/tv_tab_all" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center_vertical" android:text="全部" android:textColor="?android:attr/textColorPrimary" android:textSize="20sp" android:textStyle="bold" />
-        <TextView android:id="@+id/tv_tab_image" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="26dp" android:gravity="center_vertical" android:text="配图" android:textColor="@color/secondaryText" android:textSize="18sp" />
-        <TextView android:id="@+id/tv_tab_audio" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="26dp" android:gravity="center_vertical" android:text="配音" android:textColor="@color/secondaryText" android:textSize="18sp" />
-        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-        <TextView android:id="@+id/tv_dismiss" android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="×" android:textColor="@color/secondaryText" android:textSize="28sp" android:contentDescription="关闭" />
+    <!-- 标题行：标题 + 关闭 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="10dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/paragraph_comment_title"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:ignore="SpUsage" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:id="@+id/tv_dismiss"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:padding="8dp"
+            android:src="@drawable/ic_baseline_close"
+            app:tint="@color/secondaryText" />
     </LinearLayout>
 
-    <LinearLayout android:id="@+id/sort_bar" android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="24dp" android:paddingEnd="24dp">
-        <TextView android:id="@+id/tv_sort_default" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="默认" android:textColor="?android:attr/textColorPrimary" android:textSize="14sp" android:textStyle="bold" />
-        <TextView android:id="@+id/tv_sort_hot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="22dp" android:text="热门" android:textColor="@color/secondaryText" android:textSize="14sp" />
-        <TextView android:id="@+id/tv_sort_newest" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="22dp" android:text="最新" android:textColor="@color/secondaryText" android:textSize="14sp" />
+    <!-- 筛选：全部 / 配图 / 配音（含数量），选中态由代码绘制浅色胶囊 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/tv_tab_all"
+            style="@style/ParagraphCommentFilterChip"
+            android:text="全部"
+            tools:text="全部 718" />
+
+        <TextView
+            android:id="@+id/tv_tab_image"
+            style="@style/ParagraphCommentFilterChip"
+            android:layout_marginStart="8dp"
+            android:text="配图"
+            tools:text="配图 5" />
+
+        <TextView
+            android:id="@+id/tv_tab_audio"
+            style="@style/ParagraphCommentFilterChip"
+            android:layout_marginStart="8dp"
+            android:text="配音"
+            tools:text="配音 1" />
     </LinearLayout>
 
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <androidx.recyclerview.widget.RecyclerView android:id="@+id/recycler_view" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingTop="4dp" android:paddingBottom="12dp" tools:ignore="SpeakableTextPresentCheck" />
-        <io.legado.app.ui.widget.anima.RotateLoading android:id="@+id/rotate_loading" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center" android:layout_margin="6dp" android:visibility="gone" app:loading_width="2dp" />
-        <TextView android:id="@+id/tv_msg" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:padding="24dp" android:gravity="center" android:textColor="@color/secondaryText" android:visibility="gone" tools:ignore="SpeakableTextPresentCheck" />
+    <!-- 排序：默认 / 热门 / 最新，选中项加粗并染成强调色 -->
+    <LinearLayout
+        android:id="@+id/sort_bar"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp">
+
+        <TextView
+            android:id="@+id/tv_sort_default"
+            style="@style/ParagraphCommentSortTab"
+            android:text="默认"
+            tools:text="默认" />
+
+        <TextView
+            android:id="@+id/tv_sort_hot"
+            style="@style/ParagraphCommentSortTab"
+            android:layout_marginStart="20dp"
+            android:text="热门"
+            tools:text="热门" />
+
+        <TextView
+            android:id="@+id/tv_sort_newest"
+            style="@style/ParagraphCommentSortTab"
+            android:layout_marginStart="20dp"
+            android:text="最新"
+            tools:text="最新" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="2dp"
+            android:paddingBottom="8dp"
+            tools:ignore="SpeakableTextPresentCheck" />
+
+        <io.legado.app.ui.widget.anima.RotateLoading
+            android:id="@+id/rotate_loading"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="center"
+            android:layout_margin="6dp"
+            android:visibility="gone"
+            app:loading_width="2dp" />
+
+        <TextView
+            android:id="@+id/tv_msg"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:lineSpacingExtra="6dp"
+            android:padding="32dp"
+            android:textColor="@color/secondaryText"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:ignore="SpeakableTextPresentCheck" />
     </FrameLayout>
 
-    <LinearLayout android:id="@+id/ll_footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="horizontal" android:padding="8dp" android:visibility="gone">
-        <io.legado.app.ui.widget.anima.RotateLoading android:id="@+id/footer_rotate_loading" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="6dp" app:loading_width="2dp" />
-        <TextView android:id="@+id/footer_tv_msg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/paragraph_comment_loading" android:textColor="@color/secondaryText" android:textSize="12sp" />
+    <!-- 分页状态：加载中 / 没有更多 / 失败重试 -->
+    <LinearLayout
+        android:id="@+id/ll_footer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingTop="6dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+
+        <io.legado.app.ui.widget.anima.RotateLoading
+            android:id="@+id/footer_rotate_loading"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginEnd="6dp"
+            app:loading_width="2dp" />
+
+        <TextView
+            android:id="@+id/footer_tv_msg"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/paragraph_comment_loading"
+            android:textColor="@color/secondaryText"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <!-- 发送段评输入栏：仅当书源在 showParagraphComments 配置中提供 postUrl 时显示，否则自动隐藏 -->
-    <LinearLayout android:id="@+id/ll_post" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingTop="6dp" android:paddingEnd="16dp" android:paddingBottom="10dp" android:visibility="gone">
-        <EditText android:id="@+id/et_comment" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/bg_edit" android:hint="@string/paragraph_comment_input_hint" android:importantForAutofill="no" android:inputType="textMultiLine" android:maxLines="4" android:minLines="1" android:paddingStart="12dp" android:paddingTop="8dp" android:paddingEnd="12dp" android:paddingBottom="8dp" android:textColorHint="@color/secondaryText" android:textSize="14sp" />
-        <TextView android:id="@+id/tv_send" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:padding="10dp" android:text="@string/paragraph_comment_send" android:textColor="@color/accent" android:textSize="15sp" />
+    <LinearLayout
+        android:id="@+id/ll_post"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/et_comment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_comment_input"
+            android:hint="@string/paragraph_comment_input_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine"
+            android:maxLines="4"
+            android:minLines="1"
+            android:paddingStart="14dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="9dp"
+            android:textColorHint="@color/secondaryText"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/tv_send"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:paddingStart="10dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp"
+            android:text="@string/paragraph_comment_send"
+            android:textColor="?attr/colorAccent"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
 </LinearLayout>

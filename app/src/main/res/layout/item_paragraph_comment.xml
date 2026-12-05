@@ -1,34 +1,263 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginEnd="18dp" android:layout_marginTop="8dp" android:orientation="vertical" android:paddingBottom="16dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="top" android:orientation="horizontal">
-        <ImageView android:id="@+id/iv_avatar" android:layout_width="44dp" android:layout_height="44dp" android:contentDescription="@null" tools:ignore="ContentDescription" />
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                <TextView android:id="@+id/tv_nickname" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="?android:attr/textColorPrimary" android:textSize="16sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tv_god" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:background="@drawable/bg_tag" android:paddingHorizontal="6dp" android:paddingVertical="2dp" android:text="神评论" android:textColor="?attr/colorAccent" android:textSize="10sp" android:textStyle="bold" android:visibility="gone" tools:visibility="visible" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="20dp">
+
+    <!-- 用户信息 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="top"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/iv_avatar"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@null"
+            tools:ignore="ContentDescription" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_nickname"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="剑盖弈仙" />
+
+                <TextView
+                    android:id="@+id/tv_god"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_comment_badge"
+                    android:includeFontPadding="false"
+                    android:paddingStart="5dp"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="5dp"
+                    android:paddingBottom="2dp"
+                    android:text="神评论"
+                    android:textColor="?attr/colorAccent"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
             </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:gravity="center_vertical" android:orientation="horizontal">
-                <TextView android:id="@+id/tv_level" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_tag" android:paddingHorizontal="6dp" android:paddingVertical="1dp" android:textColor="@color/tv_text_summary" android:textSize="10sp" android:visibility="gone" tools:visibility="visible" />
-                <TextView android:id="@+id/tv_ip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="@color/secondaryText" android:textSize="11sp" android:visibility="gone" tools:text="河南" tools:visibility="visible" />
-                <TextView android:id="@+id/tv_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="@color/secondaryText" android:textSize="11sp" tools:text="2023/12/03 11:37" />
-                <TextView android:id="@+id/tv_floor" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="@color/secondaryText" android:textSize="11sp" android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_level"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_comment_badge"
+                    android:includeFontPadding="false"
+                    android:paddingStart="5dp"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="5dp"
+                    android:paddingBottom="1dp"
+                    android:textColor="@color/tv_text_summary"
+                    android:textSize="9.5sp"
+                    android:visibility="gone"
+                    tools:text="弟子"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tv_ip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:textColor="@color/secondaryText"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:text="江苏"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tv_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:textColor="@color/secondaryText"
+                    android:textSize="11sp"
+                    tools:text="2026/03/22 12:41" />
+
+                <TextView
+                    android:id="@+id/tv_floor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:textColor="@color/secondaryText"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    tools:text="5楼"
+                    tools:visibility="visible" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="7dp" android:orientation="horizontal">
-        <TextView android:id="@+id/tv_content" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:lineSpacingExtra="4dp" android:textColor="?android:attr/textColorPrimary" android:textSize="16sp" tools:text="多刷的不要剧透，剧透会被关小黑屋岛。发现剧透的可以去书友圈或者书友群举报。" />
-        <LinearLayout android:layout_width="42dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="center_horizontal" android:orientation="vertical">
-            <TextView android:id="@+id/tv_agree" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/secondaryText" android:textSize="11sp" android:visibility="gone" tools:text="♡\n3538" tools:visibility="visible" />
-            <TextView android:id="@+id/tv_dislike" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" />
-            <TextView android:id="@+id/tv_reply_btn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="?attr/colorAccent" android:textSize="12sp" android:visibility="gone" tools:text="展开 4 条回复" tools:visibility="visible" />
-        </LinearLayout>
+
+    <!-- 正文 -->
+    <TextView
+        android:id="@+id/tv_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="50dp"
+        android:layout_marginTop="6dp"
+        android:lineSpacingExtra="4dp"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="15sp"
+        tools:text="经典前期坐井观天且普信，后面被打脸打得很惨，属于典型的前期反派。" />
+
+    <!-- 配图（动态填充，最多 3 张） -->
+    <LinearLayout
+        android:id="@+id/ll_images"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="50dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <io.legado.app.ui.widget.image.CommentImageView
+            android:id="@+id/iv_img_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:contentDescription="@null" />
+
+        <io.legado.app.ui.widget.image.CommentImageView
+            android:id="@+id/iv_img_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:contentDescription="@null" />
+
+        <io.legado.app.ui.widget.image.CommentImageView
+            android:id="@+id/iv_img_3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:contentDescription="@null" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/ll_images" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="8dp" android:orientation="horizontal" android:visibility="gone" tools:visibility="visible">
-        <io.legado.app.ui.widget.image.CommentImageView android:id="@+id/iv_img_1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:contentDescription="@null" />
-        <io.legado.app.ui.widget.image.CommentImageView android:id="@+id/iv_img_2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:contentDescription="@null" />
-        <io.legado.app.ui.widget.image.CommentImageView android:id="@+id/iv_img_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:layout_weight="1" android:contentDescription="@null" />
+
+    <!-- 语音评论 -->
+    <TextView
+        android:id="@+id/tv_audio"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="50dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_comment_audio_pill"
+        android:gravity="center_vertical"
+        android:includeFontPadding="false"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="13dp"
+        android:paddingBottom="6dp"
+        android:textColor="?attr/colorAccent"
+        android:textSize="12sp"
+        android:visibility="gone"
+        tools:text="语音评论"
+        tools:visibility="visible" />
+
+    <!-- 操作行：赞 / 踩 / 展开收起回复 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="50dp"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_agree"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="@color/secondaryText"
+            android:textSize="12sp"
+            android:visibility="gone"
+            tools:text="♡ 504"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/tv_dislike"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dp"
+            android:textColor="@color/secondaryText"
+            android:textSize="12sp"
+            android:visibility="gone"
+            tools:text="踩 4"
+            tools:visibility="visible" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tv_reply_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/colorAccent"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="展开 25 条回复"
+            tools:visibility="visible" />
     </LinearLayout>
-    <TextView android:id="@+id/tv_audio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="8dp" android:background="@drawable/bg_tag" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:textColor="@color/tv_text_summary" android:textSize="12sp" android:visibility="gone" tools:text="▶ 语音评论" tools:visibility="visible" />
-    <LinearLayout android:id="@+id/reply_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="54dp" android:layout_marginTop="8dp" android:orientation="vertical" android:visibility="gone" tools:visibility="visible" />
-    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginTop="14dp" android:background="@color/divider" />
+
+    <!-- 回复列表（展开后动态填充） -->
+    <LinearLayout
+        android:id="@+id/reply_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="50dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_comment_reply_panel"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.5dp"
+        android:layout_marginTop="14dp"
+        android:background="@color/divider" />
 </LinearLayout>

@@ -1,6 +1,7 @@
 package io.legado.app.ui.widget.dialog
 
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -9,8 +10,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
@@ -159,7 +162,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         // 顶部圆角
         view.background = GradientDrawable().apply {
-            val radius = 16.dpToPx().toFloat()
+            val radius = 20.dpToPx().toFloat()
             cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
             setColor(ThemeStore.backgroundColor())
         }
@@ -346,20 +349,41 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
         binding.tvTabImage.text = "配图 $imageCount"
         binding.tvTabAudio.text = "配音 $audioCount"
         val theme = requireContext().theme
-        val primary = resources.getColor(R.color.primaryText, theme)
+        val accent = ThemeStore.accentColor(requireContext())
         val secondary = resources.getColor(R.color.secondaryText, theme)
-        binding.tvTabAll.setTextColor(if (filterMode == FilterMode.ALL) primary else secondary)
-        binding.tvTabImage.setTextColor(if (filterMode == FilterMode.IMAGE) primary else secondary)
-        binding.tvTabAudio.setTextColor(if (filterMode == FilterMode.AUDIO) primary else secondary)
+        updateChip(binding.tvTabAll, filterMode == FilterMode.ALL, accent, secondary)
+        updateChip(binding.tvTabImage, filterMode == FilterMode.IMAGE, accent, secondary)
+        updateChip(binding.tvTabAudio, filterMode == FilterMode.AUDIO, accent, secondary)
+    }
+
+    /** 筛选胶囊：选中项铺一层 15% 强调色底并染字，未选中回到透明底、次要文字色 */
+    private fun updateChip(tv: TextView, selected: Boolean, accent: Int, secondary: Int) {
+        if (selected) {
+            tv.background = GradientDrawable().apply {
+                cornerRadius = 15.dpToPx().toFloat()
+                setColor(ColorUtils.setAlphaComponent(accent, 0x26))
+            }
+            tv.setTextColor(accent)
+            tv.setTypeface(null, Typeface.BOLD)
+        } else {
+            tv.background = null
+            tv.setTextColor(secondary)
+            tv.setTypeface(null, Typeface.NORMAL)
+        }
     }
 
     private fun updateSortTabs() {
         val theme = requireContext().theme
-        val primary = resources.getColor(R.color.primaryText, theme)
+        val accent = ThemeStore.accentColor(requireContext())
         val secondary = resources.getColor(R.color.secondaryText, theme)
-        binding.tvSortDefault.setTextColor(if (sortMode == SortMode.REALTIME) primary else secondary)
-        binding.tvSortHot.setTextColor(if (sortMode == SortMode.HOT) primary else secondary)
-        binding.tvSortNewest.setTextColor(if (sortMode == SortMode.NEWEST) primary else secondary)
+        updateSortTab(binding.tvSortDefault, sortMode == SortMode.REALTIME, accent, secondary)
+        updateSortTab(binding.tvSortHot, sortMode == SortMode.HOT, accent, secondary)
+        updateSortTab(binding.tvSortNewest, sortMode == SortMode.NEWEST, accent, secondary)
+    }
+
+    private fun updateSortTab(tv: TextView, selected: Boolean, accent: Int, secondary: Int) {
+        tv.setTextColor(if (selected) accent else secondary)
+        tv.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun visibleItems(): List<ParagraphCommentItem> = when (filterMode) {
