@@ -2427,6 +2427,7 @@
     <string name="paragraph_comment_dislike">踩 %1$d</string>
     <string name="paragraph_comment_floor">%1$d楼</string>
     <string name="paragraph_comment_expand_replies">展开 %1$d 条回复</string>
+    <string name="paragraph_comment_view_replies">查看回复</string>
     <string name="paragraph_comment_collapse_replies">收起回复</string>
     <string name="paragraph_comment_reply_to">回复 %1$s</string>
     <string name="paragraph_comment_anonymous">匿名用户</string>

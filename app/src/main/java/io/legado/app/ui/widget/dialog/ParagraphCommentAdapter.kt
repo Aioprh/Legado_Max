@@ -172,15 +172,25 @@ class ParagraphCommentAdapter(context: Context) :
                 // 无评论 ID（如番茄主楼无 Id 字段）时只能展开评论自带的内嵌回复，
                 // 按钮条数以实际内嵌条数为准，避免"展开 N 条"却只显示预览里的几条
                 val showCount = if (item.id.isBlank()) item.replies.size else item.replyCount
-                if (showCount <= 0) {
-                    btn.gone()
-                } else {
-                    btn.text = context.getString(
-                        R.string.paragraph_comment_expand_replies,
-                        showCount
-                    )
-                    btn.visible()
-                    btn.isEnabled = true
+                when {
+                    showCount > 0 -> {
+                        btn.text = context.getString(
+                            R.string.paragraph_comment_expand_replies,
+                            showCount
+                        )
+                        btn.visible()
+                        btn.isEnabled = true
+                    }
+
+                    // 语音/图片段评的回复计数常为 0（接口只给 ReviewCount，真实值在
+                    // RootReviewReplyCount），这里仍留一个入口，点开由接口判定有无回复
+                    item.id.isNotBlank() && (item.audio.isNotBlank() || item.images.isNotEmpty()) -> {
+                        btn.text = context.getString(R.string.paragraph_comment_view_replies)
+                        btn.visible()
+                        btn.isEnabled = true
+                    }
+
+                    else -> btn.gone()
                 }
             }
         }

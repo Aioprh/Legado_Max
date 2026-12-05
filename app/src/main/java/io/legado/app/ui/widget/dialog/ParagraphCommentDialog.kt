@@ -432,9 +432,13 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
                 val images = readImages(map)
                 val audio = readAudio(map)
                 val inlineReplies = readInlineReplies(map)
+                // 起点会用 "0" 表示"无 id"（回复预览条目、语音条目常见），
+                // 直接当字符串用会让"无 id"判定失效，这里统一归一为空并回退根 id
+                val rawId = readStr(map, config.fields.id, DEFAULT_IDS).takeUnless { it.isZeroId() }
+                val rootId = readStr(map, config.fields.rootId, DEFAULT_ROOT_IDS).takeUnless { it.isZeroId() }
                 ParagraphCommentItem(
-                    id = readStr(map, config.fields.id, DEFAULT_IDS),
-                    rootId = readStr(map, config.fields.rootId, DEFAULT_ROOT_IDS),
+                    id = rawId ?: rootId.orEmpty(),
+                    rootId = rootId.orEmpty(),
                     webReviewId = readStr(map, "", listOf("$.WebReviewId")),
                     nickname = readStr(map, config.fields.nickname, DEFAULT_NICKNAMES),
                     avatar = readStr(map, config.fields.avatar, DEFAULT_AVATARS),
@@ -451,7 +455,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
                     time = readTime(map, config.fields.time, DEFAULT_TIMES),
                     floor = readInt(map, config.fields.floor, DEFAULT_FLOORS),
                     replyCount = maxOf(
-                        readInt(map, config.fields.replyCount, DEFAULT_REPLY_COUNTS),
+                        readMaxInt(map, config.fields.replyCount, DEFAULT_REPLY_COUNTS),
                         inlineReplies.size
                     ),
                     isGod = isGodComment(map),
@@ -872,6 +876,35 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
     private fun readInt(map: Map<*, *>, primary: String, defaults: List<String>): Int {
         return readLong(map, primary, defaults).toInt()
     }
+
+    /**
+     * 多个候选字段取最大值。
+     *
+     * 回复数不能走 [readInt]：它命中第一个存在的字段就返回，而起点语音/图片段评的
+     * `ReviewCount` 常为 0（真实回复数在 `RootReviewReplyCount`），一旦读到 0，
+     * 后面的候选字段就再也不会被读取，导致「展开 N 条回复」入口直接消失。
+     */
+    private fun readMaxInt(map: Map<*, *>, primary: String, defaults: List<String>): Int {
+        val paths = if (primary.isBlank()) {
+            defaults
+        } else {
+            listOf(primary) + defaults.filter { it != primary }
+        }
+        var max = 0
+        for (p in paths) {
+            val v = resolvePath(map, p) ?: continue
+            val n = when (v) {
+                is Number -> v.toInt()
+                else -> v.toString().trim().toIntOrNull() ?: continue
+            }
+            if (n > max) max = n
+        }
+        return max
+    }
+
+    /** 部分站点用 "0"/"0.0"/"null" 表示无 id */
+    private fun String.isZeroId(): Boolean =
+        isEmpty() || this == "0" || this == "0.0" || this == "null"
 
     /**
      * 解析形如 `$.user_info.user_name` / `$.list[0].name` 的字段路径。
