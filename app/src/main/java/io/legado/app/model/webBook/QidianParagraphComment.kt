@@ -492,14 +492,10 @@ object QidianParagraphComment {
     /**
      * 段落评论回复展开。
      *
-     * App 签名接口 v2/chapterreview/getparagraphscommentsreview 的 rootReviewId
-     * 只认网页端 reviewId（majax/reviewlist4m 系），而 v2 列表下发的是 App 侧 id，
-     * 两套 id 无固定换算（实测 +20/+36/+8 不定）。
-     *
-     * 定位方式：优先使用列表透传的 webReviewId（majax 条目天然带网页端 id）；
-     * 没有时再翻页 majax 列表，按「归一化正文 + 创建时间（±2s）」匹配，
-     * 命中后取得网页端 reviewId，再调签名回复接口。
-     * 注意两个接口的时间戳精度不一致（秒/毫秒），必须归一到毫秒后比较。
+     * 实测（2026-12）：v2 列表 `DataList[].Id` 与网页端 reviewId 是同一套，
+     * 可直接作为签名回复接口的 rootReviewId，因此优先直连；
+     * 只有拿不到 id（列表项 Id 为 0）或接口 Result!=0 时，才回退到
+     * 「翻 majax 列表 + 正文/时间比对」反查。
      *
      * 返回与弹窗约定一致的结构 {"code":0,"data":{"list":[...],"total":N}}。
      */
@@ -514,18 +510,39 @@ object QidianParagraphComment {
         rootReviewId: String? = null
     ): String? {
         if (paragraphId <= 0) return null
-        // 1) 优先使用列表直接下发的 reviewId。
-        //    majax 列表里的 reviewId 与签名回复接口的 rootReviewId 同系统，可直接透传；
-        //    仅当调用方没带 reviewId 时才退回「内容+秒级时间」反查。
-        //    反查最多只翻 12 页（240 条），而单段段评常见 700+ 条，
-        //    较早的评论必然匹配不到，表现为「展开 N 条回复」后一片空白。
         val cacheKey = paragraphId.toString() + "|" + content.trim() + "|" + createTime
-        val reviewId = rootReviewId?.trim()?.takeIf { it.isNotEmpty() }
-            ?: reviewIdCache.get(cacheKey)
-            ?: findReviewIdByContent(bookId, chapterId, paragraphId, content, createTime)
-                ?.also { reviewIdCache.put(cacheKey, it) }
+        val directId = rootReviewId?.trim()?.takeIf { it.isNotEmpty() }
+        // 1) 列表下发的 id 直接可用（实测 v2 列表 Id 与网页 reviewId 同一套），
+        //    省掉整轮反查，展开楼中楼基本是秒开。
+        if (directId != null) {
+            requestReplies(bookId, chapterId, paragraphId, directId, page, pageSize)?.let {
+                return it
+            }
+        }
+        // 2) 之前反查过且换了 id 的，直接复用
+        val cached = reviewIdCache.get(cacheKey)
+        if (cached != null && cached != directId) {
+            requestReplies(bookId, chapterId, paragraphId, cached, page, pageSize)?.let {
+                return it
+            }
+        }
+        // 3) 兜底：翻 majax 列表按正文+时间反查（列表 id 为 0 或接口拒绝时）
+        val resolved = findReviewIdByContent(bookId, chapterId, paragraphId, content, createTime)
             ?: return null
-        // 2) 签名回复接口（对 VIP 章同样可用，已实测 Result=0）
+        if (resolved == directId || resolved == cached) return null
+        reviewIdCache.put(cacheKey, resolved)
+        return requestReplies(bookId, chapterId, paragraphId, resolved, page, pageSize)
+    }
+
+    /** 调签名回复接口；Result!=0 或解析失败返回 null，成功（含空列表）返回弹窗约定结构 */
+    private fun requestReplies(
+        bookId: String,
+        chapterId: String,
+        paragraphId: Int,
+        reviewId: String,
+        page: Int,
+        pageSize: Int
+    ): String? {
         val params = "bookId=" + urlEncode(bookId) +
             "&chapterId=" + urlEncode(chapterId) +
             "&paragraphId=" + paragraphId +
@@ -536,6 +553,13 @@ object QidianParagraphComment {
         val response = signedGet("v2/chapterreview/getparagraphscommentsreview", params) ?: return null
         return runCatching {
             val json = jsonPath.parse(response)
+            val result = runCatching {
+                (json.read<Any>("$.Result") as? Number)?.toInt()
+            }.getOrNull()
+            if (result != null && result != 0) {
+                AppLog.put("起点段评回复接口 Result=$result reviewId=$reviewId")
+                return@runCatching null
+            }
             val list = json.read<List<Any?>>("$.Data.DataList").orEmpty()
             val total = runCatching { (json.read<Any>("$.Data.TotalCount") as? Number)?.toLong() }
                 .getOrNull() ?: -1L
@@ -557,10 +581,8 @@ object QidianParagraphComment {
     /**
      * 兼容路径：按「内容 + 创建时间」在 majax 列表里反查网页端 reviewId。
      *
-     * 只在调用方没带 reviewId 时使用。两个接口的时间戳精度不一致
-     * （一侧秒级、一侧毫秒级），旧实现直接对 majax 的 createTime 除以 1000，
-     * 会与毫秒级 key 差 1000 倍而永不命中，表现为「展开 N 条回复」后一片空白。
-     * 这里统一归一到毫秒并允许 ±2s 误差，同时用去空白后的正文做兜底匹配。
+     * 只在直连失败时使用。兼容秒/毫秒两种时间戳（一侧可能是 10 位秒级），
+     * 统一归一到毫秒并允许 ±2s 误差，同时用去空白后的正文做兜底匹配。
      */
     private fun findReviewIdByContent(
         bookId: String,

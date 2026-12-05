@@ -548,7 +548,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
 
     private fun buildRepliesUrl(item: ParagraphCommentItem): String {
         return config.repliesUrl
-            .replace("[webReviewId]", item.webReviewId)
+            .replace("[webReviewId]", item.webReviewId.ifBlank { item.id })
             .replace("[reviewId]", item.id)
             .replace("[rootId]", item.rootId.ifBlank { item.id })
             .replace("[pageSize]", config.pageSize.toString())
