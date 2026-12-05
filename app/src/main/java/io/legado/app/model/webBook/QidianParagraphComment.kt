@@ -592,7 +592,7 @@ object QidianParagraphComment {
         createTime: Long
     ): String? {
         val targetText = normalizeCommentText(content)
-        val targetTime = toEpochMillis(createTime)
+        val targetTime = normalizeTs(createTime)
         for (pg in 1..40) {
             val body = majaxGet(
                 "chapterReview/reviewList?bookId=" + urlEncode(bookId) +
@@ -608,13 +608,13 @@ object QidianParagraphComment {
             for (raw in list) {
                 val item = raw as? Map<*, *> ?: continue
                 val text = normalizeCommentText(firstString(item, "content").orEmpty())
-                val time = toEpochMillis(
+                val time = normalizeTs(
                     firstString(item, "createTime")?.toLongOrNull()
                         ?: (item["createTime"] as? Number)?.toLong()
                         ?: 0L
                 )
                 val sameTime = targetTime > 0 && time > 0 &&
-                    kotlin.math.abs(time - targetTime) <= 2000
+                    kotlin.math.abs(time - targetTime) <= 2000L
                 val sameText = targetText.isNotEmpty() && (
                     text == targetText ||
                         (sameTime && text.take(12) == targetText.take(12)) ||
@@ -639,6 +639,10 @@ object QidianParagraphComment {
         }
         return null
     }
+
+    /** 时间戳归一到毫秒：小于 1e11 视为秒级（majax 可能是 10 位，签名接口是 13 位） */
+    private fun normalizeTs(ts: Long): Long =
+        if (ts in 1 until 100_000_000_000L) ts * 1000 else ts
 
     /** 评论正文归一：去 HTML 标签、常见实体与所有空白，仅用于跨接口比对 */
     private fun normalizeCommentText(text: String): String =
