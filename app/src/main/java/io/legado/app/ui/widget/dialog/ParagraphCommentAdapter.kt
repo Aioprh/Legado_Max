@@ -118,12 +118,14 @@ class ParagraphCommentAdapter(context: Context) :
                 tvFloor.gone()
             }
 
-            // 内容为空但有图/语音时显示占位提示（语音用语音占位，避免显示成"图片段评"）
-            tvContent.text = when {
-                item.content.isNotBlank() -> formatContent(context, item.content)
-                item.images.isNotEmpty() -> context.getString(R.string.paragraph_comment_image)
-                item.audio.isNotBlank() -> context.getString(R.string.paragraph_comment_voice)
-                else -> ""
+            // 正文为空时不再用"图片评论/语音评论"占位：媒体本身已表达内容，
+            // 占位文字会与下方的语音胶囊重复，显得冗余
+            if (item.content.isNotBlank()) {
+                tvContent.text = formatContent(context, item.content)
+                tvContent.visible()
+            } else {
+                tvContent.text = ""
+                tvContent.gone()
             }
             bindImages(binding.llImages, binding.ivImg1, binding.ivImg2, binding.ivImg3, item.images)
             bindAudio(binding.tvAudio, item)
@@ -210,11 +212,12 @@ class ParagraphCommentAdapter(context: Context) :
                         )
                         tvReplyTo.visible()
                     }
-                    tvContent.text = when {
-                        reply.content.isNotBlank() -> formatContent(context, reply.content)
-                        reply.images.isNotEmpty() -> context.getString(R.string.paragraph_comment_image)
-                        reply.audio.isNotBlank() -> context.getString(R.string.paragraph_comment_voice)
-                        else -> ""
+                    if (reply.content.isNotBlank()) {
+                        tvContent.text = formatContent(context, reply.content)
+                        tvContent.visible()
+                    } else {
+                        tvContent.text = ""
+                        tvContent.gone()
                     }
                     bindImages(
                         replyBinding.llImages, replyBinding.ivImg1, replyBinding.ivImg2,
