@@ -71,7 +71,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
                 "&page=[page]&pageSize=[pageSize]",
             repliesUrl = "qidian://replies?bookId=" + bookId +
                 "&chapterId=" + chapterId + "&paragraphId=" + paragraphId +
-                "&content=[content]&time=[time]&pg=1&pz=[pageSize]&type=0&scene=0",
+                "&webReviewId=[webReviewId]&content=[content]&time=[time]&pg=1&pz=[pageSize]&type=0&scene=0",
             pageSize = 20,
             sortEnabled = true
         )
@@ -435,6 +435,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
                 ParagraphCommentItem(
                     id = readStr(map, config.fields.id, DEFAULT_IDS),
                     rootId = readStr(map, config.fields.rootId, DEFAULT_ROOT_IDS),
+                    webReviewId = readStr(map, "", listOf("$.WebReviewId")),
                     nickname = readStr(map, config.fields.nickname, DEFAULT_NICKNAMES),
                     avatar = readStr(map, config.fields.avatar, DEFAULT_AVATARS),
                     level = readStr(map, config.fields.level, DEFAULT_LEVELS),
@@ -524,9 +525,22 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
                 if (replies.isNotEmpty()) {
                     item.replies.clear()
                     item.replies.addAll(replies)
+                    item.repliesLoaded = true
+                } else if (item.replies.isNotEmpty()) {
+                    // 接口失败/空响应时保留评论自带的内嵌回复预览
+                    item.repliesLoaded = true
+                } else {
+                    // 一条都没拿到：不要标记为"已展开"，否则按钮消失、下方空白，
+                    // 用户既看不到回复也无法重试。保持"展开 N 条回复"并提示重试。
+                    item.repliesLoaded = false
+                    context?.let {
+                        Toast.makeText(
+                            it,
+                            R.string.paragraph_comment_load_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
-                // 接口失败/空响应时保留评论自带的内嵌回复预览，避免点击后一片空白
-                item.repliesLoaded = true
                 adapter.updateItem(item)
             }
         }
@@ -534,6 +548,7 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
 
     private fun buildRepliesUrl(item: ParagraphCommentItem): String {
         return config.repliesUrl
+            .replace("[webReviewId]", item.webReviewId)
             .replace("[reviewId]", item.id)
             .replace("[rootId]", item.rootId.ifBlank { item.id })
             .replace("[pageSize]", config.pageSize.toString())
@@ -747,10 +762,13 @@ class ParagraphCommentDialog() : BaseDialogFragment(R.layout.dialog_paragraph_co
                     val paragraphId = uri.getQueryParameter("paragraphId")?.toIntOrNull() ?: 1
                     val content = uri.getQueryParameter("content").orEmpty()
                     val time = uri.getQueryParameter("time")?.toLongOrNull() ?: 0L
+                    val reviewId = uri.getQueryParameter("webReviewId").orEmpty()
                     val page = uri.getQueryParameter("pg")?.toIntOrNull() ?: 1
                     val pageSize = uri.getQueryParameter("pz")?.toIntOrNull() ?: 20
                     io.legado.app.model.webBook.QidianParagraphComment
-                        .fetchParagraphReplies(bookId, chapterId, paragraphId, content, time, page, pageSize)
+                        .fetchParagraphReplies(
+                            bookId, chapterId, paragraphId, content, time, page, pageSize, reviewId
+                        )
                 }.onFailure {
                     AppLog.put("起点原生段评回复请求失败 " + url, it)
                 }.getOrNull()

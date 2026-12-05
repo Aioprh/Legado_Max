@@ -492,9 +492,10 @@ object QidianParagraphComment {
      * 只认网页端 reviewId（majax/reviewlist4m 系），而 v2 列表下发的是 App 侧 id，
      * 两套 id 无固定换算（实测 +20/+36/+8 不定）。
      *
-     * 定位方式：翻页 majax 列表，按「内容.trim() + "|" + 秒级创建时间」匹配（匹配键两系统实测一致），
-     * 命中后取得网页端 reviewId，再调签名回复接口。VIP 章列表回退 majax 时条目本就带网页 reviewId，
-     * 同一匹配逻辑直接命中，无需区分章节类型。
+     * 定位方式：优先使用列表透传的 webReviewId（majax 条目天然带网页端 id）；
+     * 没有时再翻页 majax 列表，按「归一化正文 + 创建时间（±2s）」匹配，
+     * 命中后取得网页端 reviewId，再调签名回复接口。
+     * 注意两个接口的时间戳精度不一致（秒/毫秒），必须归一到毫秒后比较。
      *
      * 返回与弹窗约定一致的结构 {"code":0,"data":{"list":[...],"total":N}}。
      */
@@ -505,42 +506,18 @@ object QidianParagraphComment {
         content: String,
         createTime: Long,
         page: Int,
-        pageSize: Int
+        pageSize: Int,
+        rootReviewId: String? = null
     ): String? {
         if (paragraphId <= 0) return null
-        // 1) majax 列表按（内容|秒级时间）定位网页端 reviewId
-        val key = content.trim() + "|" + (createTime / 1000)
-        var reviewId: String? = null
-        for (pg in 1..12) {
-            val body = majaxGet(
-                "chapterReview/reviewList?bookId=" + urlEncode(bookId) +
-                    "&chapterId=" + urlEncode(chapterId) +
-                    "&page=" + pg +
-                    "&pageSize=20" +
-                    "&paragraphId=" + paragraphId +
-                    "&type=2"
-            ) ?: break
-            val json = runCatching { jsonPath.parse(body) }.getOrNull() ?: break
-            val list = json.read<List<Any?>>("$.data.list").orEmpty()
-            if (list.isEmpty()) break
-            for (raw in list) {
-                val item = raw as? Map<*, *> ?: continue
-                val c = firstString(item, "content").orEmpty().trim()
-                val ts = when (val v = item["createTime"]) {
-                    is Number -> (v.toLong() / 1000).toString()
-                    else -> runCatching { (v.toString().toLong() / 1000).toString() }.getOrDefault("")
-                }
-                if (c + "|" + ts == key) {
-                    reviewId = firstString(item, "reviewId")
-                    break
-                }
-            }
-            if (reviewId != null) break
-            val total = runCatching { (json.read<Any>("$.data.total") as? Number)?.toLong() }.getOrNull() ?: -1L
-            if (total >= 0 && pg * 20 >= total) break
-            try { Thread.sleep(80) } catch (_: InterruptedException) {}
-        }
-        if (reviewId == null) return null
+        // 1) 优先使用列表直接下发的 reviewId。
+        //    majax 列表里的 reviewId 与签名回复接口的 rootReviewId 同系统，可直接透传；
+        //    仅当调用方没带 reviewId 时才退回「内容+秒级时间」反查。
+        //    反查最多只翻 12 页（240 条），而单段段评常见 700+ 条，
+        //    较早的评论必然匹配不到，表现为「展开 N 条回复」后一片空白。
+        val reviewId = rootReviewId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: findReviewIdByContent(bookId, chapterId, paragraphId, content, createTime)
+            ?: return null
         // 2) 签名回复接口（对 VIP 章同样可用，已实测 Result=0）
         val params = "bookId=" + urlEncode(bookId) +
             "&chapterId=" + urlEncode(chapterId) +
@@ -571,6 +548,77 @@ object QidianParagraphComment {
     }
 
     /**
+     * 兼容路径：按「内容 + 创建时间」在 majax 列表里反查网页端 reviewId。
+     *
+     * 只在调用方没带 reviewId 时使用。两个接口的时间戳精度不一致
+     * （一侧秒级、一侧毫秒级），旧实现直接对 majax 的 createTime 除以 1000，
+     * 会与毫秒级 key 差 1000 倍而永不命中，表现为「展开 N 条回复」后一片空白。
+     * 这里统一归一到毫秒并允许 ±2s 误差，同时用去空白后的正文做兜底匹配。
+     */
+    private fun findReviewIdByContent(
+        bookId: String,
+        chapterId: String,
+        paragraphId: Int,
+        content: String,
+        createTime: Long
+    ): String? {
+        val targetText = normalizeCommentText(content)
+        val targetTime = toEpochMillis(createTime)
+        for (pg in 1..40) {
+            val body = majaxGet(
+                "chapterReview/reviewList?bookId=" + urlEncode(bookId) +
+                    "&chapterId=" + urlEncode(chapterId) +
+                    "&page=" + pg +
+                    "&pageSize=20" +
+                    "&paragraphId=" + paragraphId +
+                    "&type=2"
+            ) ?: break
+            val json = runCatching { jsonPath.parse(body) }.getOrNull() ?: break
+            val list = json.read<List<Any?>>("$.data.list").orEmpty()
+            if (list.isEmpty()) break
+            for (raw in list) {
+                val item = raw as? Map<*, *> ?: continue
+                val text = normalizeCommentText(firstString(item, "content").orEmpty())
+                val time = toEpochMillis(
+                    firstString(item, "createTime")?.toLongOrNull()
+                        ?: (item["createTime"] as? Number)?.toLong()
+                        ?: 0L
+                )
+                val sameTime = targetTime > 0 && time > 0 &&
+                    kotlin.math.abs(time - targetTime) <= 2000
+                val sameText = targetText.isNotEmpty() && (
+                    text == targetText ||
+                        (sameTime && text.take(12) == targetText.take(12)) ||
+                        (sameTime && targetText.length >= 8 && text.contains(targetText.take(20)))
+                    )
+                if (sameText) {
+                    return firstString(item, "reviewId")
+                }
+            }
+            val total = runCatching { (json.read<Any>("$.data.total") as? Number)?.toLong() }
+                .getOrNull() ?: -1L
+            if (total >= 0 && pg * 20 >= total) break
+            // 命中通常发生在第一页；继续翻页时降低请求频率，避免触发风控
+            if (pg % 4 == 0) {
+                try {
+                    Thread.sleep(100)
+                } catch (_: InterruptedException) {
+                }
+            }
+        }
+        return null
+    }
+
+    /** 评论正文归一：去 HTML 标签、常见实体与所有空白，仅用于跨接口比对 */
+    private fun normalizeCommentText(text: String): String =
+        text.replace(Regex("<[^>]+>"), "")
+            .replace("&nbsp;", " ")
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&")
+            .replace(Regex("\\s+"), "")
+            .trim()
+
+    /**
      * 移动网页 majax 段评列表（免费/VIP 章通用，随机 CSRF 即可通过）。
      * 仅文字段评：majax 对图片评论只返回 hasImage 标记、不下发图片 URL；
      * reviewId 为网页端 id（与回复接口 rootReviewId 同系统）。
@@ -596,6 +644,8 @@ object QidianParagraphComment {
                 item["reviewId"]?.let {
                     out["Id"] = it
                     out["RootReviewId"] = it
+                    // 单独暴露网页端 id：App 签名列表的 Id 与它不是一套，不能混用
+                    out["WebReviewId"] = it
                 }
                 item["nickName"]?.let { out["NickName"] = it; out["UserName"] = it }
                 item["avatar"]?.let { out["UserHeadIcon"] = it }

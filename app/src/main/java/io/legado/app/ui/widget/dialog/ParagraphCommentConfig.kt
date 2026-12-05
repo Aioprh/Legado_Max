@@ -60,6 +60,12 @@ data class ParagraphCommentConfig(
 data class ParagraphCommentItem(
     val id: String = "",
     val rootId: String = "",
+    /**
+     * 网页端 reviewId（majax 列表下发）。
+     * App 签名列表的 id 是 App 侧 id，两套 id 无换算关系；
+     * 只有 majax 回退时该字段才有值，可直接作为回复接口的 rootReviewId。
+     */
+    val webReviewId: String = "",
     val nickname: String = "",
     val avatar: String = "",
     val level: String = "",
