@@ -370,9 +370,22 @@ interface BaseSource : JsExtensions {
         }
     }
 
-    /** Rhino 顶层 return 报错（旧书源常见） */
+    /** Rhino 顶层 return 报错（旧书源常见），沿 cause 链匹配避免被包装后漏判 */
     private fun isInvalidReturnError(e: Throwable): Boolean {
-        val msg = e.message ?: return false
-        return msg.contains("invalid return", ignoreCase = true) || msg.contains("返回的值无效")
+        var cur: Throwable? = e
+        var depth = 0
+        while (cur != null && depth < 8) {
+            val msg = cur.message
+            if (msg != null && (
+                    msg.contains("invalid return", ignoreCase = true) ||
+                        msg.contains("返回的值无效")
+                    )
+            ) {
+                return true
+            }
+            cur = cur.cause
+            depth++
+        }
+        return false
     }
 }

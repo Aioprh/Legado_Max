@@ -1143,10 +1143,28 @@ class AnalyzeRule(
         }
     }
 
-    /** Rhino 顶层 return 报错（旧书源常见，中文提示为"返回的值无效"） */
+    /**
+     * Rhino 顶层 return 报错（旧书源常见，中文提示为"返回的值无效"）。
+     *
+     * 执行链路里异常可能被包装过多层（脚本引擎 -> 协程 -> 规则分析），
+     * 只查最外层 message 会漏判，这里沿 cause 链逐层匹配。
+     */
     private fun isInvalidReturnError(e: Throwable): Boolean {
-        val msg = e.message ?: return false
-        return msg.contains("invalid return", ignoreCase = true) || msg.contains("返回的值无效")
+        var cur: Throwable? = e
+        var depth = 0
+        while (cur != null && depth < 8) {
+            val msg = cur.message
+            if (msg != null && (
+                    msg.contains("invalid return", ignoreCase = true) ||
+                        msg.contains("返回的值无效")
+                    )
+            ) {
+                return true
+            }
+            cur = cur.cause
+            depth++
+        }
+        return false
     }
 
     private fun logJsError(
