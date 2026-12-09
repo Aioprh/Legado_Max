@@ -44,13 +44,11 @@ import org.mozilla.javascript.Scriptable
 import kotlin.coroutines.CoroutineContext
 import org.jsoup.nodes.Node
 import org.mozilla.javascript.NativeObject
-import org.mozilla.javascript.Scriptable
 import java.lang.ref.WeakReference
 import java.net.URL
 import java.util.Locale
 import java.util.regex.Pattern
 import kotlin.coroutines.ContinuationInterceptor
-import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
