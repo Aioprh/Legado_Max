@@ -356,6 +356,23 @@ interface BaseSource : JsExtensions {
                 prototype = sharedScope
             }
         }
-        return RhinoScriptEngine.eval(jsStr, scope)
+        return try {
+            RhinoScriptEngine.eval(jsStr, scope)
+        } catch (e: Exception) {
+            // 兼容旧书源写法：脚本在顶层写 return（旧版 Rhino 容忍这种写法，
+            // 升级后直接抛 "invalid return"，中文提示为"返回的值无效"）。
+            // 这里把整段脚本包进函数体重试一次，this 与返回值语义不变。
+            if (isInvalidReturnError(e)) {
+                RhinoScriptEngine.eval("(function(){\n$jsStr\n}).call(this)", scope)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    /** Rhino 顶层 return 报错（旧书源常见） */
+    private fun isInvalidReturnError(e: Throwable): Boolean {
+        val msg = e.message ?: return false
+        return msg.contains("invalid return", ignoreCase = true) || msg.contains("返回的值无效")
     }
 }

@@ -40,6 +40,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.apache.commons.text.StringEscapeUtils
+import org.mozilla.javascript.Scriptable
+import kotlin.coroutines.CoroutineContext
 import org.jsoup.nodes.Node
 import org.mozilla.javascript.NativeObject
 import org.mozilla.javascript.Scriptable
@@ -1076,33 +1078,21 @@ class AnalyzeRule(
         }
         
         val jsResult = try {
-            val script = compileScriptCache(jsStr)
-            // 保存并设置 ThreadLocal 规则类型，供 JS 中的 toast/log 方法提取规则来源
-            // 使用 ThreadLocal 是因为 rhinoContextOrNull 在 Context.enter() 之前为 null
-            val previousRuleType = currentRuleTypeThreadLocal.get()
-            try {
-                currentRuleTypeThreadLocal.set(toastRuleType)
-                script.eval(scope, coroutineContext)
-            } finally {
-                // 恢复之前的规则类型，避免嵌套调用时信息串扰
-                currentRuleTypeThreadLocal.set(previousRuleType)
-            }
+            evalJsInternal(jsStr, scope, coroutineContext)
         } catch (e: Exception) {
-            if (isLoggingEnabled) {
-                val duration = System.currentTimeMillis() - startTime
-                FlowLogRecorder.logJsContext(
-                    source = source,
-                    jsCode = jsStr,
-                    context = jsContext!!,
-                    result = null,
-                    duration = duration,
-                    error = e,
-                    book = book as? Book,
-                    bookChapter = chapter,
-                    bookSource = source as? BookSource
-                )
+            // 兼容旧书源：脚本顶层 return 在旧版 Rhino 可用，升级后报 "返回的值无效"。
+            // 包成函数体重试一次，语义（this、返回值）保持不变。
+            if (isInvalidReturnError(e)) {
+                try {
+                    evalJsInternal("(function(){\n$jsStr\n}).call(this)", scope, coroutineContext)
+                } catch (retryError: Exception) {
+                    logJsError(jsStr, jsContext, startTime, e)
+                    throw e
+                }
+            } else {
+                logJsError(jsStr, jsContext, startTime, e)
+                throw e
             }
-            throw e
         }
         
         if (isLoggingEnabled) {
@@ -1136,6 +1126,51 @@ class AnalyzeRule(
         return jsResult
     }
     
+    /** 编译并执行 JS（含规则来源标记与日志所需的 ThreadLocal） */
+    private fun evalJsInternal(
+        jsStr: String,
+        scope: Scriptable,
+        coroutineContext: CoroutineContext?
+    ): Any? {
+        val script = compileScriptCache(jsStr)
+        // 保存并设置 ThreadLocal 规则类型，供 JS 中的 toast/log 方法提取规则来源
+        // 使用 ThreadLocal 是因为 rhinoContextOrNull 在 Context.enter() 之前为 null
+        val previousRuleType = currentRuleTypeThreadLocal.get()
+        return try {
+            currentRuleTypeThreadLocal.set(toastRuleType)
+            script.eval(scope, coroutineContext)
+        } finally {
+            // 恢复之前的规则类型，避免嵌套调用时信息串扰
+            currentRuleTypeThreadLocal.set(previousRuleType)
+        }
+    }
+
+    /** Rhino 顶层 return 报错（旧书源常见，中文提示为"返回的值无效"） */
+    private fun isInvalidReturnError(e: Throwable): Boolean {
+        val msg = e.message ?: return false
+        return msg.contains("invalid return", ignoreCase = true) || msg.contains("返回的值无效")
+    }
+
+    private fun logJsError(
+        jsStr: String,
+        jsContext: io.legado.app.model.debug.JsExecutionContext?,
+        startTime: Long,
+        error: Exception
+    ) {
+        if (!FlowLogRecorder.isEnabled) return
+        FlowLogRecorder.logJsContext(
+            source = source,
+            jsCode = jsStr,
+            context = jsContext ?: return,
+            result = null,
+            duration = System.currentTimeMillis() - startTime,
+            error = error,
+            book = book as? Book,
+            bookChapter = chapter,
+            bookSource = source as? BookSource
+        )
+    }
+
     private fun buildJsExecutionContext(result: Any?): io.legado.app.model.debug.JsExecutionContext {
         return io.legado.app.model.debug.JsExecutionContext(
             result = result.toDebugString(200),
